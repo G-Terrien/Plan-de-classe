@@ -1,0 +1,1680 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="light">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Plan de classe</title>
+<style>
+/* =========================================================================
+   Plan de classe — styles
+   Typographie sans serif, mise en page webapp, mode clair/sombre, A4 paysage.
+   ========================================================================= */
+
+/* ---------- Variables de thème ---------- */
+:root {
+  --bg: #f4f6f9;
+  --bg-panel: #ffffff;
+  --bg-elev: #ffffff;
+  --bg-soft: #eef1f6;
+  --bg-hover: #e6eaf1;
+  --border: #d3dae5;
+  --border-strong: #b6c0d0;
+  --text: #1f2733;
+  --text-soft: #5b6675;
+  --text-faint: #8893a4;
+  --accent: #2f6fed;
+  --accent-soft: #e7efff;
+  --accent-contrast: #ffffff;
+  --danger: #d64545;
+  --danger-soft: #fbeaea;
+  --ok: #2e9c6a;
+  --warn: #c8861a;
+  --warn-soft: #fdf0d8;
+  --shadow: 0 1px 2px rgba(20,30,50,.06), 0 2px 8px rgba(20,30,50,.06);
+  --radius: 8px;
+  --radius-sm: 5px;
+  --seat-size: 92px;
+  --seat-gap: 8px;
+  --seat-base: 92px;
+  --seat-h-base: 56px;
+  --zoom: 1;
+  --topbar-h: 52px;
+}
+:root[data-theme="dark"] {
+  --bg: #14171d;
+  --bg-panel: #1b1f27;
+  --bg-elev: #222732;
+  --bg-soft: #262c38;
+  --bg-hover: #2e3543;
+  --border: #313a49;
+  --border-strong: #404c5e;
+  --text: #e6ebf3;
+  --text-soft: #a4aebd;
+  --text-faint: #767f8e;
+  --accent: #5b8dff;
+  --accent-soft: #1f2c45;
+  --accent-contrast: #0b0e13;
+  --danger: #e66767;
+  --danger-soft: #3a2222;
+  --ok: #46c186;
+  --warn: #e0a93e;
+  --warn-soft: #3a3018;
+  --shadow: 0 1px 2px rgba(0,0,0,.3), 0 2px 8px rgba(0,0,0,.25);
+}
+
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, "Apple Color Emoji", sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.35;
+  -webkit-font-smoothing: antialiased;
+}
+button { font-family: inherit; }
+input, select, textarea { font-family: inherit; }
+
+/* ---------- Barre supérieure ---------- */
+.topbar {
+  height: var(--topbar-h);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  background: var(--bg-panel);
+  border-bottom: 1px solid var(--border);
+  position: sticky; top: 0; z-index: 50;
+  flex-wrap: wrap;
+}
+.topbar .brand {
+  font-weight: 700;
+  font-size: 15px;
+  letter-spacing: .2px;
+  margin-right: 6px;
+  display: flex; align-items: center; gap: 8px;
+}
+.topbar .brand .dot {
+  width: 10px; height: 10px; border-radius: 3px;
+  background: var(--accent);
+  display: inline-block;
+}
+.topbar .spacer { flex: 1; }
+
+/* Champ "nom de la classe" dans la barre du haut */
+.topbar .class-name-field {
+  display: inline-flex; align-items: center; gap: 6px;
+  margin-left: 4px;
+}
+.topbar .class-name-field .lbl {
+  font-size: 12px; color: var(--text-soft); white-space: nowrap;
+}
+.topbar .class-name-field input {
+  font-size: 13px; font-weight: 600;
+  padding: 5px 8px;
+  min-width: 120px; max-width: 220px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-elev);
+  color: var(--text);
+}
+.topbar .class-name-field input:focus {
+  outline: 2px solid var(--accent); outline-offset: 0;
+  border-color: var(--accent);
+}
+
+.btn {
+  -webkit-appearance: none; appearance: none;
+  border: 1px solid var(--border);
+  background: var(--bg-elev);
+  color: var(--text);
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  font-size: 13px;
+  display: inline-flex; align-items: center; gap: 6px;
+  transition: background .12s, border-color .12s, color .12s, transform .05s;
+  white-space: nowrap;
+}
+.btn:hover { background: var(--bg-hover); border-color: var(--border-strong); }
+.btn:active { transform: translateY(1px); }
+.btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-contrast); }
+.btn.primary:hover { filter: brightness(1.06); background: var(--accent); }
+.btn.ghost { background: transparent; }
+.btn.danger { color: var(--danger); }
+.btn.danger:hover { background: var(--danger-soft); border-color: var(--danger); }
+.btn.sm { padding: 4px 8px; font-size: 12px; }
+.btn.icon { padding: 6px; }
+
+.icon-svg { width: 15px; height: 15px; flex: none; }
+
+/* ---------- Layout principal ---------- */
+.layout {
+  display: grid;
+  grid-template-columns: 270px 1fr 300px;
+  height: calc(100vh - var(--topbar-h));
+  min-height: 0;
+}
+.col {
+  min-height: 0;
+  display: flex; flex-direction: column;
+  background: var(--bg-panel);
+}
+.col.left { border-right: 1px solid var(--border); }
+.col.right { border-left: 1px solid var(--border); }
+.col.center { background: var(--bg); }
+
+.panel {
+  padding: 12px;
+  border-bottom: 1px solid var(--border);
+}
+.panel h3 {
+  margin: 0 0 8px;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: .6px;
+  color: var(--text-soft);
+  font-weight: 700;
+}
+.panel .row {
+  display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
+}
+.panel .row.tight { margin-top: 8px; }
+.panel label.field {
+  display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--text-soft);
+}
+.panel input[type="number"] {
+  width: 64px;
+}
+.panel input[type="text"], .panel input[type="search"], .panel textarea {
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-elev);
+  color: var(--text);
+  font-size: 13px;
+}
+.panel input:focus, .panel textarea:focus, .panel select:focus {
+  outline: 2px solid var(--accent); outline-offset: 0; border-color: var(--accent);
+}
+.panel textarea { resize: vertical; min-height: 48px; }
+.panel select {
+  padding: 5px 6px; border: 1px solid var(--border); border-radius: var(--radius-sm);
+  background: var(--bg-elev); color: var(--text);
+}
+
+/* ---------- Réserve d'élèves (colonne gauche) ---------- */
+.reserve-wrap { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.reserve {
+  flex: 1; min-height: 80px;
+  overflow: auto;
+  padding: 8px;
+  display: flex; flex-direction: column; gap: 5px;
+}
+.reserve.empty-hint::before {
+  content: "Aucun élève — importez un CSV ou chargez l'exemple.";
+  display: block;
+  color: var(--text-faint);
+  font-size: 12px;
+  padding: 16px 8px;
+  text-align: center;
+}
+
+/* Carte élève (utilisé en réserve et sur les places) */
+.card {
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 6px 8px;
+  cursor: grab;
+  user-select: none;
+  display: flex; align-items: center; gap: 6px;
+  transition: box-shadow .12s, border-color .12s, background .12s;
+  position: relative;
+}
+.card:hover { border-color: var(--border-strong); box-shadow: var(--shadow); }
+.card.dragging { opacity: .4; }
+.card.over { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent) inset; }
+.card.placed { cursor: grab; }
+.card .name { flex: 1; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card.has-note::after {
+  content: "";
+  width: 7px; height: 7px; border-radius: 50%;
+  background: var(--warn);
+  flex: none;
+}
+/* Annotation urgente (information urgente, rattrapage devoir) : cercle rouge prioritaire */
+.card.has-urgent::after {
+  background: var(--danger);
+  width: 9px; height: 9px;
+  box-shadow: 0 0 0 2px var(--danger-soft);
+}
+.card.search-hit { background: var(--accent-soft); border-color: var(--accent); }
+.card.drawn { outline: 2px solid var(--ok); outline-offset: -2px; }
+
+/* ---------- Zone centrale ---------- */
+.center-head {
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-panel);
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+}
+.center-head h2 { margin: 0; font-size: 14px; }
+.center-head .meta { color: var(--text-soft); font-size: 12px; }
+.center-head .spacer { flex: 1; }
+
+.board-scroll {
+  flex: 1; min-height: 0; overflow: auto;
+  padding: 18px;
+  display: flex; flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.tableau-marker {
+  font-size: 12px; font-weight: 700; letter-spacing: 1px;
+  text-transform: uppercase; color: var(--text-soft);
+  background: var(--bg-soft);
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-sm);
+  padding: 6px 26px;
+  min-width: 60%;
+  text-align: center;
+}
+
+/* Le zoom s'applique sur toute la zone du plan */
+.board-scroll .grid,
+.board-scroll .tableau-marker {
+  /* scale géré via JS sur #boardInner pour préserver l'overflow/scroll */
+}
+#boardInner {
+  transform: scale(var(--zoom));
+  transform-origin: top center;
+  transition: transform .12s ease-out;
+  display: flex; flex-direction: column; align-items: center; gap: 14px;
+  width: max-content; min-width: 100%;
+}
+
+/* La grille n'utilise pas "gap" global : les couloirs sont des colonnes/lignes
+   dédiées pour pouvoir varier d'épaisseur selon l'axe (horizontal vs vertical). */
+.grid {
+  display: grid;
+  justify-content: center;
+}
+/* hauteur d'une ligne = taille base * zoom (via variable --seat-size dynamique) */
+.seat {
+  width: var(--seat-size);
+  min-width: 0;
+  min-height: var(--seat-h-base);
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  display: flex; align-items: center; justify-content: center;
+  padding: 4px;
+  position: relative;
+  transition: box-shadow .12s, border-color .12s, background .12s;
+}
+.seat.empty-slot { background: repeating-linear-gradient(45deg, var(--bg-soft), var(--bg-soft) 6px, transparent 6px, transparent 12px); border-style: dashed; }
+.seat .place-tag {
+  position: absolute; top: 2px; left: 4px;
+  font-size: 10px; color: var(--text-faint);
+}
+.seat .lock-btn {
+  position: absolute; top: 2px; right: 2px;
+  width: 18px; height: 18px;
+  border: none; background: transparent; color: var(--text-faint);
+  cursor: pointer; border-radius: 3px; padding: 0;
+  display: none; align-items: center; justify-content: center;
+}
+.seat:not(.empty-slot):hover .lock-btn { display: inline-flex; }
+.seat.empty-slot .lock-btn { display: inline-flex; }
+.seat .lock-btn:hover { background: var(--bg-hover); color: var(--danger); }
+.seat.over { box-shadow: 0 0 0 2px var(--accent) inset; border-color: var(--accent); }
+.seat .card { width: 100%; justify-content: center; text-align: center; }
+
+/* Place en première rangée (proche tableau) — repère doux */
+.seat.front-row { border-color: var(--accent); }
+.seat.front-row .place-tag { color: var(--accent); }
+
+/* Couloir vertical (entre colonnes) — colonne dédiée de la grille */
+.col-aisle {
+  background: transparent;
+  position: relative;
+}
+.col-aisle::after {
+  content: "";
+  position: absolute; left: 50%; top: 10%; bottom: 10%;
+  width: 0; border-left: 2px dashed var(--border-strong);
+  transform: translateX(-50%);
+  opacity: .7;
+}
+/* Couloir horizontal (entre rangées) — bande pleine largeur */
+.row-aisle {
+  grid-column: 1 / -1;
+  height: 0;
+  position: relative;
+}
+.row-aisle::after {
+  content: "";
+  position: absolute; left: 8%; right: 8%; top: 50%;
+  border-top: 2px dashed var(--border-strong);
+  opacity: .7;
+}
+
+/* Carte élève sur le plan : taille de police répondant au zoom */
+.seat .card .name { white-space: normal; line-height: 1.15; font-size: calc(13px); }
+.seat .card { min-height: 100%; }
+
+/* Barre de zoom */
+.zoom-bar {
+  display: inline-flex; align-items: center; gap: 4px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 2px 4px;
+}
+.zoom-bar button {
+  border: none; background: transparent; color: var(--text);
+  width: 24px; height: 24px; border-radius: 50%; cursor: pointer;
+  font-size: 15px; line-height: 1; display: inline-flex; align-items: center; justify-content: center;
+}
+.zoom-bar button:hover { background: var(--bg-hover); }
+.zoom-bar .zlabel { font-size: 11px; color: var(--text-soft); min-width: 34px; text-align: center; padding: 0 2px; }
+
+/* ---------- Colonne droite ---------- */
+.detail-empty { color: var(--text-faint); font-size: 13px; padding: 8px 2px; }
+.detail-card { display: flex; flex-direction: column; gap: 10px; }
+.detail-card .who { font-weight: 700; font-size: 15px; word-break: break-word; }
+.detail-card .pos { font-size: 12px; color: var(--text-soft); }
+.badge {
+  display: inline-flex; align-items: center; gap: 5px;
+  font-size: 11px; font-weight: 600;
+  background: var(--bg-soft); color: var(--text-soft);
+  border: 1px solid var(--border);
+  border-radius: 999px; padding: 3px 9px;
+}
+.badge.note { background: var(--warn-soft); color: var(--warn); border-color: transparent; }
+.badge.quick { cursor: pointer; }
+.badge.quick:hover { border-color: var(--border-strong); }
+
+.draw-result {
+  display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; min-height: 10px;
+}
+.draw-result .chip {
+  background: var(--ok); color: #fff;
+  padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600;
+}
+.draw-result .chip.empty { background: var(--bg-soft); color: var(--text-faint); font-weight: 500; }
+.draw-history {
+  margin-top: 10px; font-size: 12px; color: var(--text-soft);
+  max-height: 120px; overflow: auto;
+}
+.draw-history .h-row { display: flex; justify-content: space-between; gap: 8px; padding: 2px 0; border-bottom: 1px dashed var(--border); }
+.draw-history .h-row span:first-child { color: var(--text); }
+
+/* ---------- Modale ---------- */
+.modal-backdrop {
+  position: fixed; inset: 0; background: rgba(10,15,25,.45);
+  display: none; align-items: center; justify-content: center; z-index: 100;
+}
+.modal-backdrop.open { display: flex; }
+.modal {
+  background: var(--bg-panel); color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  width: min(440px, 92vw);
+  box-shadow: 0 10px 40px rgba(0,0,0,.25);
+  padding: 16px;
+  display: flex; flex-direction: column; gap: 12px;
+}
+.modal h3 { margin: 0; font-size: 15px; }
+.modal .actions { display: flex; justify-content: flex-end; gap: 8px; }
+
+/* ---------- Toast ---------- */
+.toast-wrap {
+  position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%);
+  display: flex; flex-direction: column; gap: 6px; z-index: 200; align-items: center;
+}
+.toast {
+  background: var(--text); color: var(--bg-panel);
+  padding: 8px 14px; border-radius: 999px; font-size: 13px;
+  box-shadow: var(--shadow); opacity: 0; transform: translateY(8px);
+  transition: opacity .2s, transform .2s; max-width: 80vw;
+}
+.toast.show { opacity: 1; transform: translateY(0); }
+.toast.err { background: var(--danger); color: #fff; }
+.toast.ok { background: var(--ok); color: #fff; }
+
+/* ---------- Responsive ---------- */
+@media (max-width: 1100px) {
+  .layout { grid-template-columns: 240px 1fr; }
+  .col.right { display: none; }
+  .col.right.mobile-open {
+    display: flex; position: fixed; right: 0; top: var(--topbar-h); bottom: 0;
+    width: 300px; z-index: 60; box-shadow: -4px 0 16px rgba(0,0,0,.2);
+  }
+}
+
+/* ---------- Impression (A4 paysage) ---------- */
+@media print {
+  @page { size: A4 landscape; margin: 12mm; }
+  body { background: #fff; color: #000; }
+  .topbar, .col.left, .col.right, .center-head .no-print { display: none !important; }
+  .layout { display: block; height: auto; }
+  .col.center { background: #fff; }
+  .board-scroll { overflow: visible; padding: 0; }
+  .tableau-marker { background: #f3f3f3; color: #000; border-color: #999; }
+  .card, .seat { border-color: #999 !important; box-shadow: none !important; }
+  .card.has-note::after { background: #000; }
+  .card.drawn { outline: 2px solid #000; }
+}
+</style>
+</head>
+<body>
+
+<!-- ===================== BARRE SUPÉRIEURE ===================== -->
+<header class="topbar">
+  <div class="brand"><span class="dot"></span> Plan de classe</div>
+
+  <label class="class-name-field no-print" title="Nom de la classe (sauvegardé avec le plan)">
+    <span class="lbl">Classe</span>
+    <input type="text" id="classNameInput" placeholder="ex : 2ndeQ" />
+  </label>
+
+  <button class="btn" id="btnImportCsv" title="Importer un CSV d'élèves">
+    <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0l-4-4m4 4l4-4M5 21h14"/></svg>
+    Importer un CSV
+  </button>
+  <input type="file" id="fileCsv" accept=".csv,text/csv,text/plain" hidden />
+
+  <button class="btn" id="btnExample" title="Charger des élèves de démonstration">Exemple</button>
+
+  <span class="spacer"></span>
+
+  <button class="btn" id="btnRandomPlace" title="Répartir les élèves aléatoirement sur les places libres">
+    <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 3h5v5M21 3l-7 7M8 21H3v-5M3 21l7-7M3 8V3h5M3 3l7 7M21 16v5h-5M21 21l-7-7"/></svg>
+    Placement aléatoire
+  </button>
+  <button class="btn danger" id="btnClearSeats" title="Vider toutes les places">Vider les places</button>
+  <button class="btn danger" id="btnReset" title="Tout réinitialiser">Réinitialiser</button>
+
+  <span style="width:1px;height:24px;background:var(--border);margin:0 4px;"></span>
+
+  <button class="btn" id="btnLoadJson" title="Charger un plan (JSON)">
+    <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7h6l2 2h10v10H3z"/></svg>
+    Charger un plan
+  </button>
+  <input type="file" id="fileJson" accept=".json,application/json" hidden />
+  <button class="btn primary" id="btnSaveJson" title="Télécharger le plan (JSON)">
+    <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0l-4-4m4 4l4-4M5 21h14"/></svg>
+    Télécharger le plan
+  </button>
+  <button class="btn" id="btnPrint" title="Imprimer / Exporter PDF">
+    <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9V3h12v6M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2M6 14h12v7H6z"/></svg>
+    Imprimer / PDF
+  </button>
+
+  <button class="btn icon ghost" id="btnTheme" title="Basculer mode clair / sombre" aria-label="Thème">
+    <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z"/></svg>
+  </button>
+</header>
+
+<!-- ===================== LAYOUT 3 COLONNES ===================== -->
+<div class="layout">
+
+  <!-- ---------- Colonne gauche ---------- -->
+  <aside class="col left">
+    <div class="panel">
+      <h3>Configuration du plan</h3>
+      <div class="row">
+        <label class="field">Lignes
+          <input type="number" id="inRows" min="1" max="20" value="5" />
+        </label>
+        <label class="field">Colonnes
+          <input type="number" id="inCols" min="1" max="20" value="6" />
+        </label>
+        <button class="btn sm" id="btnApplyGrid" style="align-self:flex-end;">Appliquer</button>
+      </div>
+      <div class="row tight">
+        <label class="row" style="gap:6px;">
+          <input type="checkbox" id="chkTableau" checked /> Repère tableau
+        </label>
+      </div>
+      <div class="row tight" style="flex-direction:column;align-items:stretch;gap:4px;">
+        <span style="font-size:12px;color:var(--text-soft);">Couloirs colonnes</span>
+        <div id="colAislesBox" class="row" style="gap:6px;flex-wrap:wrap;">
+          <!-- cases à cocher générées dynamiquement (une par colonne) -->
+        </div>
+        <p style="font-size:11px;color:var(--text-faint);margin:2px 0 0;">Cochez après quelles colonnes insérer un couloir (ex. après col. 2 et 4).</p>
+      </div>
+      <div class="row tight">
+        <label class="row" style="gap:6px;font-size:12px;color:var(--text-soft);" title="Placement aléatoire : proximité tableau prioritaire, élèves à séparer non côte à côte">
+          <input type="checkbox" id="chkSmart" checked /> Placement intelligent
+        </label>
+      </div>
+      <p style="font-size:11px;color:var(--text-faint);margin:6px 0 0;">Au placement aléatoire : élève à placer près du tableau devant, deux élèves à séparer non côte à côte.</p>
+    </div>
+
+    <div class="panel">
+      <h3>Ajouter un élève</h3>
+      <div class="row" style="gap:6px;">
+        <input type="text" id="addStudentInput" placeholder="Nom et prénom…" />
+        <button class="btn sm primary" id="btnAddStudent" title="Ajouter à la réserve">＋</button>
+      </div>
+    </div>
+
+    <div class="panel" style="border-bottom:1px solid var(--border);">
+      <h3>Recherche &amp; filtres</h3>
+      <input type="search" id="searchInput" placeholder="Rechercher un élève…" />
+      <div class="row tight">
+        <label class="row" style="gap:6px;font-size:12px;color:var(--text-soft);">
+          <input type="checkbox" id="chkAnnotated" /> Annotés seulement
+        </label>
+      </div>
+    </div>
+
+    <div class="panel" style="padding-bottom:4px;padding-top:8px;">
+      <h3>Réserve d'élèves <span id="reserveCount" style="color:var(--text-faint);font-weight:600;text-transform:none;letter-spacing:0;"></span></h3>
+    </div>
+    <div class="reserve-wrap">
+      <div class="reserve" id="reserve" dropzone="true"></div>
+    </div>
+  </aside>
+
+  <!-- ---------- Colonne centrale ---------- -->
+  <main class="col center">
+    <div class="center-head">
+      <h2 id="boardTitle">Plan de classe</h2>
+      <span class="meta" id="boardMeta">— places · — placés · — réserve</span>
+      <span class="spacer"></span>
+      <div class="zoom-bar no-print" title="Zoom du plan">
+        <button id="btnZoomOut" aria-label="Dézoomer">−</button>
+        <span class="zlabel" id="zoomLabel">100%</span>
+        <button id="btnZoomIn" aria-label="Zoomer">+</button>
+        <button id="btnZoomReset" aria-label="Réinitialiser le zoom" title="Zoom 100%">⟲</button>
+      </div>
+      <span class="no-print meta">Glissez-déposez · double-clic = annotation</span>
+    </div>
+    <div class="board-scroll" id="boardScroll">
+      <div id="boardInner">
+        <div class="tableau-marker" id="tableauMarker">TABLEAU</div>
+        <div class="grid" id="grid"></div>
+      </div>
+    </div>
+  </main>
+
+  <!-- ---------- Colonne droite ---------- -->
+  <aside class="col right" id="rightPanel">
+    <div class="panel">
+      <h3>Détail de l'élève</h3>
+      <div id="detailBody"><p class="detail-empty">Sélectionnez un élève (clic) ou double-cliquez pour annoter.</p></div>
+    </div>
+
+    <div class="panel">
+      <h3>Tirage au sort</h3>
+      <div class="row">
+        <label class="field" style="flex:1;">Élèves
+          <select id="drawScope">
+            <option value="all">Toute la classe</option>
+            <option value="placed">Élèves placés</option>
+          </select>
+        </label>
+        <label class="field">Nombre
+          <select id="drawCount">
+            <option value="1">1</option>
+            <option value="2" selected>2</option>
+            <option value="3">3</option>
+            <option value="4">4</option>
+          </select>
+        </label>
+      </div>
+      <div class="row tight" style="gap:6px;">
+        <label style="font-size:12px;color:var(--text-soft);display:flex;align-items:center;gap:6px;">
+          <input type="checkbox" id="chkExclude" /> Exclure les déjà tirés
+        </label>
+      </div>
+      <div class="row tight">
+        <button class="btn primary sm" id="btnDraw" style="flex:1;">Tirer au sort</button>
+        <button class="btn sm" id="btnDrawReset" title="Remise à zéro">RAZ</button>
+      </div>
+      <div class="draw-result" id="drawResult"></div>
+      <div class="draw-history" id="drawHistory"></div>
+    </div>
+
+    <div class="panel">
+      <h3>Sauvegarde locale</h3>
+      <div class="row" style="gap:6px;">
+        <label style="font-size:12px;color:var(--text-soft);display:flex;align-items:center;gap:6px;flex:1;">
+          <input type="checkbox" id="chkAutosave" /> Auto-save navigateur
+        </label>
+      </div>
+      <p style="font-size:11px;color:var(--text-faint);margin:6px 0 0;">
+        Enregistre automatiquement dans ce navigateur (localStorage). Désactivable.
+      </p>
+    </div>
+  </aside>
+</div>
+
+<!-- ===================== MODALE ANNOTATION ===================== -->
+<div class="modal-backdrop" id="noteModal">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="noteModalTitle">
+    <h3 id="noteModalTitle">Annotation</h3>
+    <input type="text" id="noteInput" placeholder="Ex : dys, doit être proche du tableau, à séparer, à surveiller…" />
+    <div class="row" style="gap:6px;flex-wrap:wrap;">
+      <span class="badge quick" data-tag="dys">dys</span>
+      <span class="badge quick" data-tag="doit être proche du tableau">doit être proche du tableau</span>
+      <span class="badge quick" data-tag="à séparer">à séparer</span>
+      <span class="badge quick" data-tag="priorité">priorité</span>
+      <span class="badge quick" data-tag="à surveiller">à surveiller</span>
+      <span class="badge quick" data-tag="information urgente">information urgente</span>
+      <span class="badge quick" data-tag="rattrapage devoir">rattrapage devoir</span>
+    </div>
+    <div class="actions">
+      <button class="btn danger sm" id="noteClear">Effacer</button>
+      <button class="btn ghost sm" id="noteCancel">Annuler</button>
+      <button class="btn primary sm" id="noteSave">Enregistrer</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast-wrap" id="toastWrap"></div>
+
+<script>
+"use strict";
+/* =========================================================================
+   Plan de classe — logique applicative (vanilla JS)
+   -------------------------------------------------------------------------
+   État global :
+     state.students   : tableau d'élèves { id, name, note }
+     state.placement  : map seatId -> studentId  (place occupée)
+     state.emptySeats : Set de seatId désactivées
+     state.rows / cols, showTableau
+     state.search, annotatedOnly
+     state.drawn      : Set de studentId déjà tirés (historique courant)
+     state.drawHistory: tableau de tirages passés
+   ========================================================================= */
+
+const STORAGE_KEY = "plan-de-classe:autosave";
+const THEME_KEY   = "plan-de-classe:theme";
+
+const DEMO_STUDENTS = [
+  "Alice Bernard","Baptiste Moreau","Camille Petit","David Rouge",
+  "Emma Faure","Gabriel Simon","Hugo Lefort","Inès Garnier",
+  "Jules Roux","Léa Mercier","Maël David","Nina Lopez",
+  "Oscar Thomas","Pauline Robert","Quentin Richard","Romane Petit",
+  "Samuel Girard","Théo Laurent","Ursula Martinez","Victor Blanc"
+];
+
+const state = {
+  className: "",
+  students: [],
+  placement: {},        // seatId -> studentId
+  emptySeats: new Set(),
+  rows: 5,
+  cols: 6,
+  showTableau: true,
+  colAisles: new Set(), // index de colonnes APRÈS lesquelles insérer un couloir vertical (0-based)
+  zoom: 1,              // facteur de zoom du plan (0.5 – 2)
+  smartConstraints: true, // placement aléatoire respecte proximité tableau devant + élèves à séparer non côte à côte
+  search: "",
+  annotatedOnly: false,
+  selectedId: null,
+  drawn: new Set(),
+  drawHistory: [],
+  autosave: false,
+};
+
+let dragData = null;        // { studentId, from: seatId | null }
+let noteModalTarget = null; // studentId en cours d'annotation
+
+/* ---------- Utilitaires ---------- */
+const $  = (sel, root=document) => root.querySelector(sel);
+const $$ = (sel, root=document) => Array.from(root.querySelectorAll(sel));
+const uid = () => "s" + Math.random().toString(36).slice(2,9) + Date.now().toString(36).slice(-3);
+const escapeHtml = (s) => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function toast(msg, kind="") {
+  const wrap = $("#toastWrap");
+  const el = document.createElement("div");
+  el.className = "toast " + kind;
+  el.textContent = msg;
+  wrap.appendChild(el);
+  requestAnimationFrame(() => el.classList.add("show"));
+  setTimeout(() => {
+    el.classList.remove("show");
+    setTimeout(() => el.remove(), 250);
+  }, 2600);
+}
+
+function studentById(id) { return state.students.find(s => s.id === id) || null; }
+function seatIdOf(studentId) {
+  for (const k in state.placement) if (state.placement[k] === studentId) return k;
+  return null;
+}
+function placedCount() { return Object.keys(state.placement).length; }
+
+/* =========================================================================
+   CSV — parsing robuste
+   ========================================================================= */
+function detectSeparator(text) {
+  const firstLine = text.split(/\r?\n/).find(l => l.trim().length > 0) || "";
+  const semi = (firstLine.match(/;/g) || []).length;
+  const comma = (firstLine.match(/,/g) || []).length;
+  return semi >= comma && semi > 0 ? ";" : (comma > 0 ? "," : ";");
+}
+
+function parseCsv(text) {
+  text = text.replace(/^\uFEFF/, ""); // BOM
+  const sep = detectSeparator(text);
+  const rows = [];
+  let row = [], field = "", inQuotes = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i], n = text[i+1];
+    if (inQuotes) {
+      if (c === '"' && n === '"') { field += '"'; i++; }
+      else if (c === '"') { inQuotes = false; }
+      else { field += c; }
+    } else {
+      if (c === '"') { inQuotes = true; }
+      else if (c === sep) { row.push(field); field = ""; }
+      else if (c === "\n") { row.push(field); rows.push(row); row = []; field = ""; }
+      else if (c === "\r") { /* skip */ }
+      else { field += c; }
+    }
+  }
+  if (field.length > 0 || row.length > 0) { row.push(field); rows.push(row); }
+  return rows;
+}
+
+function normalizeHeader(h) { return (h || "").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""); }
+
+function studentsFromCsv(text) {
+  const rows = parseCsv(text).map(r => r.map(c => c.trim())).filter(r => r.some(c => c.length > 0));
+  if (rows.length === 0) return [];
+
+  // Détection d'en-tête : recherche des mots-clés connus sur la première ligne
+  const first = rows[0].map(normalizeHeader);
+  const known = ["nom","prenom","name","firstname","lastname","classe"];
+  let hasHeader = first.some(h => known.includes(h));
+  let nameIdx = -1, prenomIdx = -1;
+
+  if (hasHeader) {
+    nameIdx   = first.findIndex(h => h === "nom" || h === "lastname" || h === "name");
+    prenomIdx = first.findIndex(h => h === "prenom" || h === "firstname");
+    if (nameIdx === -1 && prenomIdx === -1) {
+      // en-tête présent mais sans colonne nom identifiée -> on prend la 1re colonne de données
+      hasHeader = true;
+      nameIdx = 0;
+    }
+  } else {
+    // pas d'en-tête : 1re colonne par défaut, ou fusion si 2 colonnes
+    nameIdx = 0;
+    if (rows[0].length >= 2) prenomIdx = 0; // heuristique : 2 colonnes => prenom+nom
+  }
+
+  const startRow = hasHeader ? 1 : 0;
+  const out = [];
+  const seen = new Set();
+  for (let i = startRow; i < rows.length; i++) {
+    const r = rows[i];
+    let name = "";
+    if (hasHeader) {
+      const nom = nameIdx >= 0 ? (r[nameIdx] || "") : "";
+      const prenom = prenomIdx >= 0 ? (r[prenomIdx] || "") : "";
+      name = prenom && nom ? `${prenom} ${nom}` : (prenom || nom);
+    } else {
+      // Fusion des colonnes non vides (souvent "Prénom NOM")
+      name = r.filter(Boolean).join(" ");
+    }
+    name = name.replace(/\s+/g, " ").trim();
+    if (!name) continue;
+    const key = name.toLowerCase();
+    if (seen.has(key)) continue;   // éviter doublons simples
+    seen.add(key);
+    out.push({ id: uid(), name, note: "" });
+  }
+  return out;
+}
+
+/* =========================================================================
+   Rendu
+   ========================================================================= */
+function render() {
+  renderReserve();
+  renderGrid();
+  renderDetail();
+  renderMeta();
+  renderDrawHistory();
+  applyAutosaveIfNeeded();
+}
+
+function renderMeta() {
+  const total = state.rows * state.cols;
+  const disabled = state.emptySeats.size;
+  const aisleCount = state.colAisles.size;
+  $("#boardMeta").textContent =
+    `${total} places · ${placedCount()} placés · ${reserveStudents().length} en réserve` +
+    (disabled ? ` · ${disabled} neutralisée(s)` : "") +
+    (aisleCount ? ` · ${aisleCount} couloir(s)` : "");
+  $("#reserveCount").textContent = `(${state.students.length})`;
+  // Titre du plan : nom de la classe (affiché aussi à l'impression)
+  $("#boardTitle").textContent = state.className.trim() ? `Plan de classe — ${state.className.trim()}` : "Plan de classe";
+}
+
+/** Élèves non placés (= en réserve), filtrés selon recherche/annotation. */
+function reserveStudents() {
+  return state.students.filter(s => !seatIdOf(s.id)).filter(s => filterMatches(s));
+}
+
+function filterMatches(s) {
+  if (state.annotatedOnly && !s.note.trim()) return false;
+  if (state.search) {
+    const q = state.search.toLowerCase();
+    if (!s.name.toLowerCase().includes(q) && !(s.note || "").toLowerCase().includes(q)) return false;
+  }
+  return true;
+}
+
+function renderReserve() {
+  const wrap = $("#reserve");
+  wrap.innerHTML = "";
+  const list = reserveStudents();
+  wrap.classList.toggle("empty-hint", list.length === 0 && state.students.length === 0);
+  for (const s of list) wrap.appendChild(buildCard(s, false));
+}
+
+/* Détecte une annotation urgente (cercle rouge au lieu d'orange). */
+const URGENT_RE = /information urgente|rattrapage devoir/i;
+function isUrgent(s) { return URGENT_RE.test(s.note || ""); }
+
+function buildCard(s, placed) {
+  const el = document.createElement("div");
+  el.className = "card" + (placed ? " placed" : "") + (s.note.trim() ? " has-note" : "") + (isUrgent(s) ? " has-urgent" : "") + (state.drawn.has(s.id) ? " drawn" : "");
+  el.draggable = true;
+  el.dataset.sid = s.id;
+  el.tabIndex = 0;
+  el.setAttribute("role", "button");
+  el.setAttribute("aria-label", `Élève ${s.name}`);
+  const name = document.createElement("span");
+  name.className = "name";
+  name.textContent = s.name;
+  el.appendChild(name);
+
+  // mise en évidence recherche
+  if (state.search && s.name.toLowerCase().includes(state.search.toLowerCase())) el.classList.add("search-hit");
+
+  attachCardEvents(el, s.id, placed ? seatIdOf(s.id) : null);
+  return el;
+}
+
+/* ---------- Grille ---------- */
+/* Colonnes de la grille CSS : une par colonne de table + couloirs verticaux.
+   Chaque table occupe --seat-size; un couloir vertical fait 28px.
+   On peut avoir PLUSIEURS couloirs verticaux (ex. après col 2 et col 4). */
+function gridColTemplate() {
+  const aisle = 28;
+  const parts = [];
+  for (let c = 0; c < state.cols; c++) {
+    parts.push("var(--seat-size)");
+    if (state.colAisles.has(c) && c < state.cols - 1) parts.push(aisle + "px");
+  }
+  return parts.join(" ");
+}
+
+function renderGrid() {
+  const grid = $("#grid");
+  grid.innerHTML = "";
+  grid.style.gridTemplateColumns = gridColTemplate();
+
+  $("#tableauMarker").style.display = state.showTableau ? "" : "none";
+
+  for (let r = 0; r < state.rows; r++) {
+    for (let c = 0; c < state.cols; c++) {
+      const id = `${r}-${c}`;
+      const seat = document.createElement("div");
+      seat.className = "seat" + (state.emptySeats.has(id) ? " empty-slot" : "") + (r === 0 ? " front-row" : "");
+      seat.dataset.seat = id;
+      seat.dropzone = true;
+
+      const tag = document.createElement("span");
+      tag.className = "place-tag";
+      tag.textContent = `R${r+1}·C${c+1}`;
+      seat.appendChild(tag);
+
+      const lock = document.createElement("button");
+      lock.className = "lock-btn";
+      lock.title = state.emptySeats.has(id) ? "Rendre la place disponible" : "Neutraliser cette place";
+      lock.innerHTML = state.emptySeats.has(id)
+        ? '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 2h6m-6 0v4h6V2M5 6h14v16H5z"/></svg>'
+        : '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="11" width="14" height="9" rx="1"/><path d="M8 11V7a4 4 0 018 0v4"/></svg>';
+      lock.addEventListener("click", (e) => { e.stopPropagation(); toggleEmptySeat(id); });
+      seat.appendChild(lock);
+
+      // élève éventuel
+      const sid = state.placement[id];
+      if (sid && !state.emptySeats.has(id)) {
+        const s = studentById(sid);
+        if (s) seat.appendChild(buildCard(s, true));
+      }
+
+      attachSeatEvents(seat, id);
+      grid.appendChild(seat);
+
+      // couloir vertical après cette colonne (si activé et pas en bout de grille)
+      if (state.colAisles.has(c) && c < state.cols - 1) {
+        const aisle = document.createElement("div");
+        aisle.className = "col-aisle";
+        grid.appendChild(aisle);
+      }
+    }
+  }
+}
+
+function toggleEmptySeat(id) {
+  // neutraliser libère l'élève éventuel
+  if (state.emptySeats.has(id)) {
+    state.emptySeats.delete(id);
+  } else {
+    state.emptySeats.add(id);
+    if (state.placement[id]) delete state.placement[id];
+  }
+  render();
+}
+
+/* ---------- Colonne droite : détail ---------- */
+function renderDetail() {
+  const body = $("#detailBody");
+  body.innerHTML = "";
+  const s = state.selectedId ? studentById(state.selectedId) : null;
+  if (!s) {
+    body.innerHTML = '<p class="detail-empty">Sélectionnez un élève (clic) ou double-cliquez pour annoter.</p>';
+    return;
+  }
+  const seat = seatIdOf(s.id);
+  const card = document.createElement("div");
+  card.className = "detail-card";
+  card.innerHTML = `
+    <div class="who">${escapeHtml(s.name)}</div>
+    <div class="pos">${seat ? `Place ${seat.replace('-', ' · ')}` : 'En réserve'}</div>
+    <div>${s.note.trim()
+      ? `<span class="badge note">📝 ${escapeHtml(s.note)}</span>`
+      : `<span class="badge">Aucune annotation</span>`}</div>
+    <input type="text" id="detailNote" placeholder="Annotation courte…" value="${escapeHtml(s.note)}" />
+    <div class="row" style="gap:6px;flex-wrap:wrap;">
+      <span class="badge quick" data-tag="dys">+ dys</span>
+      <span class="badge quick" data-tag="doit être proche du tableau">+ doit être proche du tableau</span>
+      <span class="badge quick" data-tag="à séparer">+ à séparer</span>
+      <span class="badge quick" data-tag="priorité">+ priorité</span>
+      <span class="badge quick" data-tag="à surveiller">+ à surveiller</span>
+      <span class="badge quick" data-tag="information urgente">+ information urgente</span>
+      <span class="badge quick" data-tag="rattrapage devoir">+ rattrapage devoir</span>
+    </div>
+    <div class="row" style="gap:6px;">
+      <button class="btn sm" id="detailUnplace" ${seat ? '' : 'disabled'}>Retirer de la place</button>
+      <button class="btn danger sm" id="detailDelete">Supprimer l'élève</button>
+    </div>`;
+  body.appendChild(card);
+
+  const noteInput = $("#detailNote", body);
+  noteInput.addEventListener("input", () => { s.note = noteInput.value; });
+  noteInput.addEventListener("change", () => { render(); });
+
+  $$(".badge.quick", body).forEach(b => b.addEventListener("click", () => {
+    const tag = b.dataset.tag;
+    s.note = (s.note ? s.note + ", " : "") + tag;
+    render();
+    // garder le focus sur le champ après réorganisation
+    const ni = $("#detailNote"); if (ni) { ni.focus(); ni.value = s.note; }
+  }));
+
+  $("#detailUnplace", body).addEventListener("click", () => {
+    const st = seatIdOf(s.id); if (st) { delete state.placement[st]; state.selectedId = s.id; render(); }
+  });
+  $("#detailDelete", body).addEventListener("click", () => {
+    if (!confirm(`Supprimer "${s.name}" ?`)) return;
+    removeStudent(s.id);
+  });
+}
+
+function renderDrawHistory() {
+  const el = $("#drawHistory");
+  if (state.drawHistory.length === 0) { el.innerHTML = '<div style="color:var(--text-faint)">Aucun tirage.</div>'; return; }
+  el.innerHTML = state.drawHistory.slice(-8).reverse().map(h =>
+    `<div class="h-row"><span>${escapeHtml(h.names.join(", "))}</span><span>${h.time}</span></div>`
+  ).join("");
+}
+
+/* =========================================================================
+   Drag & drop (HTML5) + fallback clavier
+   ========================================================================= */
+function attachCardEvents(el, studentId, fromSeat) {
+  el.addEventListener("dragstart", (e) => {
+    dragData = { studentId, from: fromSeat };
+    e.dataTransfer.effectAllowed = "move";
+    try { e.dataTransfer.setData("text/plain", studentId); } catch (_) {}
+    el.classList.add("dragging");
+  });
+  el.addEventListener("dragend", () => {
+    el.classList.remove("dragging");
+    dragData = null;
+    $$(".over").forEach(n => n.classList.remove("over"));
+  });
+  // clic = sélection ; double-clic = annotation
+  el.addEventListener("click", (e) => { e.stopPropagation(); selectStudent(studentId); });
+  el.addEventListener("dblclick", (e) => { e.stopPropagation(); openNoteModal(studentId); });
+  // accessibilité clavier : Entrée sélectionne, "a" ouvre annotation, "x" libère
+  el.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); selectStudent(studentId); }
+    else if (e.key.toLowerCase() === "a") { e.preventDefault(); openNoteModal(studentId); }
+    else if (e.key.toLowerCase() === "x" && fromSeat) { e.preventDefault(); moveStudent(studentId, fromSeat, null); }
+  });
+}
+
+function attachSeatEvents(seat, seatId) {
+  seat.addEventListener("dragover", (e) => {
+    if (!dragData) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "move";
+    seat.classList.add("over");
+  });
+  seat.addEventListener("dragleave", () => seat.classList.remove("over"));
+  seat.addEventListener("drop", (e) => {
+    e.preventDefault();
+    seat.classList.remove("over");
+    if (!dragData) return;
+    if (state.emptySeats.has(seatId)) { toast("Place neutralisée — indisponible.", "err"); return; }
+    moveStudent(dragData.studentId, dragData.from, seatId);
+  });
+}
+
+function attachReserveDrop() {
+  const reserve = $("#reserve");
+  reserve.addEventListener("dragover", (e) => { if (dragData) { e.preventDefault(); reserve.classList.add("over"); }});
+  reserve.addEventListener("dragleave", () => reserve.classList.remove("over"));
+  reserve.addEventListener("drop", (e) => {
+    e.preventDefault(); reserve.classList.remove("over");
+    if (!dragData) return;
+    moveStudent(dragData.studentId, dragData.from, null); // null = réserve
+  });
+}
+
+/**
+ * Déplace un élève vers une destination (seatId ou null=réserve).
+ * Gère l'échange automatique si la place cible est occupée.
+ */
+function moveStudent(studentId, fromSeat, toSeat) {
+  if (fromSeat === toSeat) return;
+  // 1. libérer l'ancienne position
+  if (fromSeat) delete state.placement[fromSeat];
+  // 2. échange si cible occupée par un autre
+  if (toSeat) {
+    const occupant = state.placement[toSeat];
+    if (occupant && occupant !== studentId) {
+      // l'occupant prend l'ancienne place de l'élève déplacé (si elle existait)
+      if (fromSeat) state.placement[fromSeat] = occupant;
+      // sinon l'occupant retourne en réserve (rien à faire)
+    }
+    state.placement[toSeat] = studentId;
+  }
+  state.selectedId = studentId;
+  render();
+}
+
+/* =========================================================================
+   Sélection & modale annotation
+   ========================================================================= */
+function selectStudent(id) {
+  state.selectedId = id;
+  renderDetail();
+  // highlight visuel léger
+  $$(".card.search-hit").forEach(n => n.classList.remove("search-hit"));
+}
+
+function openNoteModal(studentId) {
+  const s = studentById(studentId);
+  if (!s) return;
+  noteModalTarget = studentId;
+  $("#noteModalTitle").textContent = "Annotation — " + s.name;
+  $("#noteInput").value = s.note;
+  $("#noteModal").classList.add("open");
+  setTimeout(() => $("#noteInput").focus(), 30);
+}
+function closeNoteModal() { $("#noteModal").classList.remove("open"); noteModalTarget = null; }
+
+/* =========================================================================
+   Actions élèves / grille
+   ========================================================================= */
+function setStudents(list, { merge=false } = {}) {
+  if (merge) {
+    const existing = new Map(state.students.map(s => [s.name.toLowerCase(), s]));
+    for (const s of list) {
+      const k = s.name.toLowerCase();
+      if (!existing.has(k)) { state.students.push(s); existing.set(k, s); }
+    }
+  } else {
+    state.students = list;
+    state.placement = {};
+    state.emptySeats = new Set();
+    state.drawn = new Set();
+    state.drawHistory = [];
+    state.selectedId = null;
+  }
+  render();
+}
+
+function removeStudent(id) {
+  const seat = seatIdOf(id);
+  if (seat) delete state.placement[seat];
+  state.students = state.students.filter(s => s.id !== id);
+  state.drawn.delete(id);
+  if (state.selectedId === id) state.selectedId = null;
+  render();
+}
+
+function applyGrid() {
+  const r = Math.max(1, Math.min(20, parseInt($("#inRows").value, 10) || 1));
+  const c = Math.max(1, Math.min(20, parseInt($("#inCols").value, 10) || 1));
+  $("#inRows").value = r; $("#inCols").value = c;
+  state.rows = r; state.cols = c;
+  // nettoyer placements/empty hors grille
+  for (const k of Object.keys(state.placement)) {
+    const [rr, cc] = k.split("-").map(Number);
+    if (rr >= r || cc >= c) delete state.placement[k];
+  }
+  for (const k of Array.from(state.emptySeats)) {
+    const [rr, cc] = k.split("-").map(Number);
+    if (rr >= r || cc >= c) state.emptySeats.delete(k);
+  }
+  // invalider un couloir colonne hors limites (après la dernière colonne = impossible)
+  for (const c of Array.from(state.colAisles)) {
+    if (c >= state.cols - 1) state.colAisles.delete(c);
+  }
+  syncAisleSelectors();
+  render();
+}
+
+/* Génère une case à cocher par colonne (sauf la dernière) pour activer un couloir vertical. */
+function syncAisleSelectors() {
+  const box = $("#colAislesBox");
+  box.innerHTML = "";
+  if (state.cols < 2) {
+    const note = document.createElement("span");
+    note.style.cssText = "font-size:11px;color:var(--text-faint);";
+    note.textContent = "Ajoutez au moins 2 colonnes pour insérer un couloir.";
+    box.appendChild(note);
+    return;
+  }
+  for (let c = 0; c < state.cols - 1; c++) {
+    const wrap = document.createElement("label");
+    wrap.style.cssText = "display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--text-soft);cursor:pointer;border:1px solid var(--border);border-radius:999px;padding:3px 8px;background:var(--bg-elev);";
+    const cb = document.createElement("input");
+    cb.type = "checkbox";
+    cb.checked = state.colAisles.has(c);
+    cb.dataset.col = String(c);
+    cb.addEventListener("change", () => {
+      const idx = parseInt(cb.dataset.col, 10);
+      if (cb.checked) state.colAisles.add(idx);
+      else state.colAisles.delete(idx);
+      render();
+    });
+    wrap.appendChild(cb);
+    wrap.appendChild(document.createTextNode("après col. " + (c + 1)));
+    box.appendChild(wrap);
+  }
+}
+
+/**
+ * Placement aléatoire intelligent.
+ * Contraintes (si state.smartConstraints) :
+ *   - "doit être proche du tableau" -> prioritairement dans la 1re rangée (R1) si possible ;
+ *   - "à séparer" -> deux élèves à séparer ne doivent pas être côte à côte
+ *                    (adjacence horizontale directe, en ignorant les couloirs verticaux).
+ * On tente un placement respectueux, avec repli heuristique si contrainte impossible.
+ */
+function isAisleBetween(c1, c2) {
+  // un couloir vertical sépare deux colonnes adjacentes si la plus à gauche est marquée
+  const lo = Math.min(c1, c2);
+  return state.colAisles.has(lo) && Math.abs(c1 - c2) === 1;
+}
+
+function neighborSeats(r, c) {
+  const out = [];
+  // gauche / droite (en tenant compte des couloirs verticaux)
+  if (c - 1 >= 0 && !isAisleBetween(c - 1, c)) out.push(`${r}-${c-1}`);
+  if (c + 1 < state.cols && !isAisleBetween(c, c + 1)) out.push(`${r}-${c+1}`);
+  return out;
+}
+
+function randomPlacement() {
+  // liste des places libres (hors neutralisées, hors déjà occupées)
+  const allFree = [];
+  for (let r = 0; r < state.rows; r++)
+    for (let c = 0; c < state.cols; c++) {
+      const id = `${r}-${c}`;
+      if (!state.emptySeats.has(id) && !state.placement[id]) allFree.push(id);
+    }
+  const toPlace = state.students.filter(s => !seatIdOf(s.id));
+
+  // On construit un "plan" temporaire à partir de l'état courant
+  const plan = { ...state.placement };   // seatId -> studentId
+  const free = new Set(allFree);
+
+  const shuffle = (arr) => { for (let i = arr.length - 1; i > 0; i--) { const j = Math.floor(Math.random()*(i+1)); [arr[i],arr[j]]=[arr[j],arr[i]]; } return arr; };
+
+  const isFrontRowNeeded = (s) => /doit être proche du tableau/i.test(s.note || "");
+  const isSeparable = (s) => /à séparer/i.test(s.note || "");
+
+  // places de la 1re rangée, libres
+  const frontFree = () => allFree.filter(id => id.startsWith("0-") && free.has(id));
+
+  // 1) placer en priorité les élèves à placer près du tableau sur le devant
+  if (state.smartConstraints) {
+    const frontRow = shuffle(toPlace.filter(isFrontRowNeeded));
+    for (const s of frontRow) {
+      const spots = shuffle(frontFree());
+      if (spots.length > 0) {
+        const seat = spots[0];
+        plan[seat] = s.id; free.delete(seat);
+      }
+    }
+  }
+
+  // 2) placer les autres (et ceux non casés), en évitant 2 élèves à séparer côte à côte
+  const remaining = shuffle(toPlace.filter(s => !planSeatOf(plan, s.id)));
+  let separableSkipped = 0;
+  for (const s of remaining) {
+    const candidates = shuffle(Array.from(free));
+    let chosen = null;
+
+    if (state.smartConstraints && isSeparable(s)) {
+      // trouver une place sans voisin à séparer
+      for (const seat of candidates) {
+        const [r, c] = seat.split("-").map(Number);
+        const neigh = neighborSeats(r, c)
+          .map(nid => plan[nid])
+          .filter(Boolean)
+          .map(id => studentById(id));
+        if (!neigh.some(o => o && isSeparable(o))) { chosen = seat; break; }
+      }
+      // si aucune place « sûre », on prend quand même une place (contrainte relâchée)
+      if (!chosen) { separableSkipped++; chosen = candidates[0] || null; }
+    } else {
+      chosen = candidates[0] || null;
+    }
+
+    if (chosen) { plan[chosen] = s.id; free.delete(chosen); }
+  }
+
+  // appliquer le plan
+  state.placement = plan;
+  // retirer du tirage les éventuels orphelins
+  render();
+  const placedCount = Object.keys(plan).length;
+  const frontPlaced = frontRowPlacedCount(plan);
+  let msg = `${placedCount} élève(s) placé(s).`;
+  if (state.smartConstraints && frontPlaced > 0) msg += ` ${frontPlaced} à placer près du tableau devant.`;
+  if (separableSkipped > 0) msg += ` (${separableSkipped} élève(s) à séparer sans place isolée)`;
+  toast(msg, "ok");
+}
+
+function planSeatOf(plan, studentId) {
+  for (const k in plan) if (plan[k] === studentId) return k;
+  return null;
+}
+function frontRowPlacedCount(plan) {
+  let n = 0;
+  for (const seat in plan) {
+    if (!seat.startsWith("0-")) continue;
+    const s = studentById(plan[seat]);
+    if (s && /doit être proche du tableau/i.test(s.note || "")) n++;
+  }
+  return n;
+}
+
+function clearSeats() {
+  state.placement = {};
+  state.drawn = new Set();
+  render();
+  toast("Toutes les places sont vidées.");
+}
+
+function fullReset() {
+  if (!confirm("Réinitialiser entièrement le plan, les élèves et l'historique ?")) return;
+  state.students = []; state.placement = {}; state.emptySeats = new Set();
+  state.drawn = new Set(); state.drawHistory = []; state.selectedId = null;
+  state.className = ""; state.rows = 5; state.cols = 6; state.showTableau = true;
+  state.colAisles = new Set(); state.zoom = 1;
+  $("#classNameInput").value = "";
+  $("#inRows").value = 5; $("#inCols").value = 6;
+  $("#chkTableau").checked = true;
+  syncAisleSelectors(); applyZoom(1);
+  render();
+  toast("Plan réinitialisé.");
+}
+
+/* ---------- Ajout manuel d'un élève ---------- */
+function addStudentManual() {
+  const input = $("#addStudentInput");
+  const raw = (input.value || "").replace(/\s+/g, " ").trim();
+  if (!raw) { input.focus(); toast("Saisissez un nom.", "err"); return; }
+  const key = raw.toLowerCase();
+  if (state.students.some(s => s.name.toLowerCase() === key)) {
+    toast("Cet élève existe déjà.", "err"); return;
+  }
+  const s = { id: uid(), name: raw, note: "" };
+  state.students.push(s);
+  input.value = "";
+  state.search = "";
+  $("#searchInput").value = "";
+  state.selectedId = s.id;
+  render();
+  toast(`Élève ajouté : ${raw}.`, "ok");
+  input.focus();
+}
+
+/* ---------- Zoom ---------- */
+function applyZoom(z) {
+  state.zoom = Math.max(0.5, Math.min(2, Math.round(z * 100) / 100));
+  document.documentElement.style.setProperty("--zoom", state.zoom);
+  $("#zoomLabel").textContent = Math.round(state.zoom * 100) + "%";
+}
+function zoomIn()  { applyZoom(state.zoom + 0.1); render(); }
+function zoomOut() { applyZoom(state.zoom - 0.1); render(); }
+function zoomReset() { applyZoom(1); render(); }
+
+/* =========================================================================
+   Tirage au sort
+   ========================================================================= */
+function doDraw() {
+  const count = parseInt($("#drawCount").value, 10);
+  const scope = $("#drawScope").value;
+  const excludeDrawn = $("#chkExclude").checked;
+
+  let pool = state.students.filter(s => scope === "placed" ? !!seatIdOf(s.id) : true);
+  if (excludeDrawn) pool = pool.filter(s => !state.drawn.has(s.id));
+
+  if (pool.length === 0) {
+    toast(excludeDrawn ? "Tous les élèves ont déjà été tirés (RAZ pour recommencer)." : "Aucun élève à tirer.", "err");
+    return;
+  }
+  const n = Math.min(count, pool.length);
+  // tirage sans remise
+  const picked = [];
+  const copy = pool.slice();
+  for (let i = 0; i < n; i++) {
+    const idx = Math.floor(Math.random() * copy.length);
+    picked.push(copy.splice(idx, 1)[0]);
+  }
+  picked.forEach(s => state.drawn.add(s.id));
+  state.drawHistory.push({ names: picked.map(s => s.name), time: new Date().toLocaleTimeString("fr-FR", {hour:"2-digit",minute:"2-digit",second:"2-digit"}) });
+
+  // affichage résultat
+  const res = $("#drawResult");
+  res.innerHTML = "";
+  if (picked.length === 0) {
+    res.innerHTML = '<span class="chip empty">—</span>';
+  } else {
+    picked.forEach(s => { const c = document.createElement("span"); c.className = "chip"; c.textContent = s.name; res.appendChild(c); });
+  }
+  renderDrawHistory();
+  renderGrid();   // pour mettre en évidence les tirés
+  renderReserve();
+  toast(`Tirage : ${picked.map(s=>s.name).join(", ")}`, "ok");
+}
+
+function resetDraw() {
+  state.drawn = new Set();
+  state.drawHistory = [];
+  $("#drawResult").innerHTML = "";
+  renderDrawHistory();
+  renderGrid();
+  renderReserve();
+  toast("Historique de tirage remis à zéro.");
+}
+
+/* =========================================================================
+   Sauvegarde / chargement (JSON + localStorage)
+   ========================================================================= */
+function buildSaveData() {
+  return {
+    app: "plan-de-classe",
+    version: 2,
+    savedAt: new Date().toISOString(),
+    className: state.className,
+    students: state.students,
+    placement: state.placement,
+    emptySeats: Array.from(state.emptySeats),
+    rows: state.rows,
+    cols: state.cols,
+    showTableau: state.showTableau,
+    colAisles: Array.from(state.colAisles),
+    zoom: state.zoom,
+    smartConstraints: state.smartConstraints,
+    drawn: Array.from(state.drawn),
+    drawHistory: state.drawHistory,
+  };
+}
+
+function downloadJson() {
+  const data = buildSaveData();
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  const stamp = new Date().toISOString().slice(0,10);
+  a.href = url; a.download = `plan-de-classe-${stamp}.json`;
+  document.body.appendChild(a); a.click(); a.remove();
+  URL.revokeObjectURL(url);
+  toast("Plan téléchargé (JSON).", "ok");
+}
+
+function loadJsonData(data) {
+  if (!data || data.app !== "plan-de-classe") throw new Error("Fichier non reconnu.");
+  state.className = typeof data.className === "string" ? data.className : "";
+  state.students = Array.isArray(data.students) ? data.students : [];
+  state.placement = data.placement || {};
+  state.emptySeats = new Set(Array.isArray(data.emptySeats) ? data.emptySeats : []);
+  state.rows = data.rows || 5;
+  state.cols = data.cols || 6;
+  state.showTableau = data.showTableau !== false;
+  state.colAisles = new Set(Array.isArray(data.colAisles) ? data.colAisles : (Array.isArray(data.colAisleAfter) ? data.colAisleAfter : []));
+  state.zoom = (typeof data.zoom === "number") ? data.zoom : 1;
+  state.smartConstraints = data.smartConstraints !== false;
+  state.drawn = new Set(Array.isArray(data.drawn) ? data.drawn : []);
+  state.drawHistory = Array.isArray(data.drawHistory) ? data.drawHistory : [];
+  state.selectedId = null;
+  // vérifier cohérence : les placements pointent vers des élèves existants
+  for (const k of Object.keys(state.placement)) {
+    if (!studentById(state.placement[k])) delete state.placement[k];
+  }
+  // sync UI
+  $("#classNameInput").value = state.className;
+  $("#inRows").value = state.rows; $("#inCols").value = state.cols;
+  $("#chkTableau").checked = state.showTableau;
+  syncAisleSelectors();
+  applyZoom(state.zoom);
+  render();
+  toast("Plan chargé.", "ok");
+}
+
+function autosaveNow() {
+  if (!state.autosave) return;
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(buildSaveData())); } catch (_) {}
+}
+function applyAutosaveIfNeeded() { autosaveNow(); }
+
+function loadAutosave() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return false;
+    loadJsonData(JSON.parse(raw));
+    return true;
+  } catch (_) { return false; }
+}
+
+/* =========================================================================
+   Thème
+   ========================================================================= */
+function applyTheme(t) {
+  document.documentElement.setAttribute("data-theme", t);
+  try { localStorage.setItem(THEME_KEY, t); } catch(_) {}
+}
+function toggleTheme() {
+  const cur = document.documentElement.getAttribute("data-theme");
+  applyTheme(cur === "dark" ? "light" : "dark");
+}
+
+/* =========================================================================
+   Initialisation & liaison des événements
+   ========================================================================= */
+function init() {
+  // Thème
+  let savedTheme = "light";
+  try { savedTheme = localStorage.getItem(THEME_KEY) || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"); } catch(_) {}
+  applyTheme(savedTheme);
+
+  // Préférence autosave
+  try { state.autosave = localStorage.getItem("plan-de-classe:autosave-on") === "1"; } catch(_) {}
+  $("#chkAutosave").checked = state.autosave;
+
+  attachReserveDrop();
+
+  // Barre supérieure
+  $("#btnImportCsv").addEventListener("click", () => $("#fileCsv").click());
+  $("#fileCsv").addEventListener("change", (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const list = studentsFromCsv(reader.result);
+        if (list.length === 0) { toast("Aucun élève trouvé dans le CSV.", "err"); return; }
+        setStudents(list, { merge: state.students.length > 0 });
+        toast(`${list.length} élève(s) importé(s).`, "ok");
+      } catch (err) { toast("Erreur de lecture CSV : " + err.message, "err"); }
+    };
+    reader.readAsText(f, "UTF-8");
+    e.target.value = "";
+  });
+
+  $("#btnExample").addEventListener("click", () => {
+    const list = DEMO_STUDENTS.map(n => ({ id: uid(), name: n, note: "" }));
+    setStudents(list);
+    toast("Exemple chargé : " + list.length + " élèves.", "ok");
+  });
+
+  $("#btnRandomPlace").addEventListener("click", randomPlacement);
+  $("#btnClearSeats").addEventListener("click", clearSeats);
+  $("#btnReset").addEventListener("click", fullReset);
+
+  // Nom de la classe : met à jour l'état, le titre du plan, et déclenche l'autosave
+  $("#classNameInput").addEventListener("input", (e) => {
+    state.className = e.target.value;
+    $("#boardTitle").textContent = state.className.trim()
+      ? `Plan de classe — ${state.className.trim()}`
+      : "Plan de classe";
+    applyAutosaveIfNeeded();
+  });
+
+  $("#btnSaveJson").addEventListener("click", downloadJson);
+  $("#btnLoadJson").addEventListener("click", () => $("#fileJson").click());
+  $("#fileJson").addEventListener("change", (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try { loadJsonData(JSON.parse(reader.result)); }
+      catch (err) { toast("JSON invalide : " + err.message, "err"); }
+    };
+    reader.readAsText(f, "UTF-8");
+    e.target.value = "";
+  });
+
+  $("#btnPrint").addEventListener("click", () => window.print());
+  $("#btnTheme").addEventListener("click", toggleTheme);
+
+  // Configuration grille
+  $("#btnApplyGrid").addEventListener("click", applyGrid);
+  $("#inRows").addEventListener("change", applyGrid);
+  $("#inCols").addEventListener("change", applyGrid);
+  $("#chkTableau").addEventListener("change", (e) => { state.showTableau = e.target.checked; render(); });
+
+  // Couloirs colonnes (cases à cocher multiples générées dynamiquement)
+  syncAisleSelectors();
+
+  // Zoom
+  $("#btnZoomIn").addEventListener("click", zoomIn);
+  $("#btnZoomOut").addEventListener("click", zoomOut);
+  $("#btnZoomReset").addEventListener("click", zoomReset);
+  // zoom à la molette avec Ctrl (comme les applis usuelles)
+  $("#boardScroll").addEventListener("wheel", (e) => {
+    if (e.ctrlKey) { e.preventDefault(); applyZoom(state.zoom + (e.deltaY < 0 ? 0.1 : -0.1)); render(); }
+  }, { passive: false });
+
+  // Ajout manuel d'élève
+  $("#btnAddStudent").addEventListener("click", addStudentManual);
+  $("#addStudentInput").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { e.preventDefault(); addStudentManual(); }
+  });
+
+  // Contraintes intelligentes
+  $("#chkSmart").addEventListener("change", (e) => { state.smartConstraints = e.target.checked; });
+
+  // Recherche & filtres
+  $("#searchInput").addEventListener("input", (e) => { state.search = e.target.value.trim(); renderReserve(); renderGrid(); });
+  $("#chkAnnotated").addEventListener("change", (e) => { state.annotatedOnly = e.target.checked; renderReserve(); });
+
+  // Tirage
+  $("#btnDraw").addEventListener("click", doDraw);
+  $("#btnDrawReset").addEventListener("click", resetDraw);
+
+  // Autosave
+  $("#chkAutosave").addEventListener("change", (e) => {
+    state.autosave = e.target.checked;
+    try { localStorage.setItem("plan-de-classe:autosave-on", state.autosave ? "1" : "0"); } catch(_) {}
+    if (state.autosave) { autosaveNow(); toast("Auto-save activé.", "ok"); }
+    else toast("Auto-save désactivé.");
+  });
+
+  // Modale annotation
+  $("#noteSave").addEventListener("click", () => {
+    if (!noteModalTarget) return closeNoteModal();
+    const s = studentById(noteModalTarget);
+    if (s) s.note = $("#noteInput").value.trim();
+    closeNoteModal(); render();
+  });
+  $("#noteCancel").addEventListener("click", closeNoteModal);
+  $("#noteClear").addEventListener("click", () => { $("#noteInput").value = ""; $("#noteInput").focus(); });
+  $("#noteInput").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { e.preventDefault(); $("#noteSave").click(); }
+    else if (e.key === "Escape") closeNoteModal();
+  });
+  $$("#noteModal .badge.quick").forEach(b => b.addEventListener("click", () => {
+    const v = $("#noteInput").value.trim();
+    $("#noteInput").value = v ? v + ", " + b.dataset.tag : b.dataset.tag;
+    $("#noteInput").focus();
+  }));
+  $("#noteModal").addEventListener("click", (e) => { if (e.target.id === "noteModal") closeNoteModal(); });
+
+  // Raccourcis globaux
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") closeNoteModal();
+    // "/" place le focus sur la recherche
+    if (e.key === "/" && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) {
+      e.preventDefault(); $("#searchInput").focus();
+    }
+  });
+
+  // Chargement initial : autosave si présent, sinon exemple pour découverte
+  const restored = (state.autosave) ? loadAutosave() : false;
+  if (!restored) {
+    const list = DEMO_STUDENTS.map(n => ({ id: uid(), name: n, note: "" }));
+    setStudents(list);
+  }
+  render();
+}
+
+document.addEventListener("DOMContentLoaded", init);
+</script>
+</body>
+</html>
