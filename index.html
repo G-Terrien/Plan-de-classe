@@ -927,21 +927,20 @@ function studentsFromCsv(text) {
   const rows = parseCsv(text).map(r => r.map(c => c.trim())).filter(r => r.some(c => c.length > 0));
   if (rows.length === 0) return [];
 
-  // Détection d'en-tête : recherche des mots-clés connus sur la première ligne
+  // Détection d'en-tête : mots-clés connus ou contenus sur la première ligne
+  // (Pronote exporte « Nom de famille », « Prénom usuel », « Sexe (M/F) », etc.)
+  const isNomCol    = (h) => h === "nom" || h === "lastname" || h === "name" || (h.includes("nom") && !h.includes("prenom"));
+  const isPrenomCol = (h) => h === "prenom" || h === "firstname" || h.includes("prenom");
+  const isGenderCol = (h) => h === "sexe" || h === "genre" || h === "gender" || h.startsWith("sexe") || h.includes("genre") || h.includes("gender");
   const first = rows[0].map(normalizeHeader);
-  const known = ["nom","prenom","name","firstname","lastname","classe","sexe","genre","gender"];
-  let hasHeader = first.some(h => known.includes(h));
+  let hasHeader = first.some(h => isNomCol(h) || isPrenomCol(h) || isGenderCol(h));
   let nameIdx = -1, prenomIdx = -1, genderIdx = -1;
 
   if (hasHeader) {
-    nameIdx   = first.findIndex(h => h === "nom" || h === "lastname" || h === "name");
-    prenomIdx = first.findIndex(h => h === "prenom" || h === "firstname");
-    genderIdx = first.findIndex(h => h === "sexe" || h === "genre" || h === "gender");
-    if (nameIdx === -1 && prenomIdx === -1 && genderIdx === -1) {
-      // en-tête présent mais sans colonne nom identifiée -> on prend la 1re colonne de données
-      hasHeader = true;
-      nameIdx = 0;
-    }
+    nameIdx   = first.findIndex(isNomCol);
+    prenomIdx = first.findIndex(isPrenomCol);
+    genderIdx = first.findIndex(isGenderCol);
+    if (nameIdx === -1 && prenomIdx === -1) nameIdx = 0; // 1re colonne de données par défaut
   } else {
     // pas d'en-tête : 1re colonne par défaut, ou fusion si 2 colonnes
     nameIdx = 0;
@@ -2153,8 +2152,13 @@ function init() {
       try {
         const list = studentsFromCsv(reader.result);
         if (list.length === 0) { toast("Aucun élève trouvé dans le CSV.", "err"); return; }
-        setStudents(list, { merge: state.students.length > 0 });
-        toast(`${list.length} élève(s) importé(s).`, "ok");
+        // la liste d'exemple initiale est remplacée ; une vraie classe existante est complétée
+        const isDemoList = state.students.length > 0 && state.students.every(s => DEMO_STUDENTS.includes(s.name));
+        const merge = state.students.length > 0 && !isDemoList;
+        setStudents(list, { merge });
+        toast(merge
+          ? `${list.length} élève(s) importé(s), ajoutés à la classe existante.`
+          : `${list.length} élève(s) importé(s).`, "ok");
       } catch (err) { toast("Erreur de lecture CSV : " + err.message, "err"); }
     };
     reader.readAsText(f, "UTF-8");
