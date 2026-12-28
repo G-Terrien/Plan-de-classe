@@ -246,6 +246,13 @@ input, select, textarea { font-family: inherit; }
   background: var(--warn);
   flex: none;
 }
+.card .g-badge {
+  flex: none; font-size: 11px; line-height: 1;
+  padding: 2px 4px; border-radius: 50%;
+  font-weight: 700;
+}
+.card .g-badge.g-M { color: #2f6fed; background: var(--accent-soft); }
+.card .g-badge.g-F { color: #c2447c; background: #fbe7f1; }
 /* Annotation urgente (information urgente, rattrapage devoir) : cercle rouge prioritaire */
 .card.has-urgent::after {
   background: var(--danger);
@@ -504,6 +511,8 @@ input, select, textarea { font-family: inherit; }
 }
 
 /* ---------- Impression (A4 paysage) ---------- */
+.print-only { display: none; }
+
 @media print {
   @page { size: A4 landscape; margin: 12mm; }
   body { background: #fff; color: #000; }
@@ -514,6 +523,11 @@ input, select, textarea { font-family: inherit; }
   .tableau-marker { background: #f3f3f3; color: #000; border-color: #999; }
   .card, .seat { border-color: #999 !important; box-shadow: none !important; }
   .card.has-note::after { background: #000; }
+  #printList { display: block; margin-top: 6mm; }
+  #printList h3 { font-size: 12pt; margin: 0 0 3mm; }
+  #printList ol { columns: 3; column-gap: 8mm; margin: 0; padding-left: 14pt; font-size: 10pt; }
+  #printList li { break-inside: avoid; margin: 0 0 1mm; }
+  #printList .unplaced { font-size: 10pt; font-style: italic; margin-top: 3mm; }
 }
 </style>
 </head>
@@ -606,7 +620,12 @@ input, select, textarea { font-family: inherit; }
           <input type="checkbox" id="chkSmart" checked /> Placement intelligent
         </label>
       </div>
-      <p style="font-size:11px;color:var(--text-faint);margin:6px 0 0;">Au placement aléatoire : élève à placer près du tableau (bas du plan), deux élèves à séparer non côte à côte.</p>
+      <div class="row tight">
+        <label class="row" style="gap:6px;font-size:12px;color:var(--text-soft);" title="Placement aléatoire : alterner garçons et filles côte à côte (si le genre est renseigné)">
+          <input type="checkbox" id="chkAlt" /> Alternance garçons / filles
+        </label>
+      </div>
+      <p style="font-size:11px;color:var(--text-faint);margin:6px 0 0;">Au placement aléatoire : élève à placer près du tableau (bas du plan), contraintes « à séparer / à côté de » (voir Détail de l'élève) et alternance garçons-filles si cochée.</p>
     </div>
 
     <div class="panel">
@@ -656,6 +675,7 @@ input, select, textarea { font-family: inherit; }
         <div class="tableau-marker" id="tableauMarker">TABLEAU</div>
       </div>
     </div>
+    <section id="printList" class="print-only" aria-hidden="true"></section>
   </main>
 
   <!-- ---------- Colonne droite ---------- -->
@@ -787,6 +807,7 @@ const state = {
   rowAisles: new Set(), // index de rangs APRÈS lesquels insérer un couloir horizontal (0-based)
   zoom: 1,              // facteur de zoom du plan (0.5 – 2)
   smartConstraints: true, // placement aléatoire respecte proximité tableau devant + élèves à séparer non côte à côte
+  altGender: false,       // placement aléatoire : alterner garçons et filles côte à côte
   search: "",
   annotatedOnly: false,
   selectedId: null,
@@ -823,6 +844,44 @@ function toast(msg, kind="") {
 }
 
 function studentById(id) { return state.students.find(s => s.id === id) || null; }
+
+/* Normalise un objet élève : champs contraintes (sep/asso) et genre garantis présents. */
+function normalizeStudent(s) {
+  s = s || {};
+  const g = (s.gender === "M" || s.gender === "F") ? s.gender : "";
+  return {
+    id: s.id || uid(),
+    name: (s.name || "").trim(),
+    note: s.note || "",
+    gender: g,
+    sep: Array.isArray(s.sep) ? s.sep.filter(Boolean) : [],
+    asso: Array.isArray(s.asso) ? s.asso.filter(Boolean) : [],
+  };
+}
+
+/* Normalise la liste d'élèves : champs complets + contraintes pointant vers des élèves existants. */
+function normalizeStudentList(list) {
+  const out = (Array.isArray(list) ? list : []).map(normalizeStudent).filter(s => s.name);
+  const ids = new Set(out.map(s => s.id));
+  for (const s of out) {
+    s.sep = Array.from(new Set(s.sep.filter(id => ids.has(id) && id !== s.id)));
+    s.asso = Array.from(new Set(s.asso.filter(id => ids.has(id) && id !== s.id)));
+  }
+  return out;
+}
+
+/* Contraintes relationnelles (symétriques : stockées des deux côtés). type: "sep" | "asso" */
+function constraintAdd(studentId, type, otherId) {
+  const a = studentById(studentId), b = studentById(otherId);
+  if (!a || !b || a.id === b.id) return;
+  if (!a[type].includes(b.id)) a[type].push(b.id);
+  if (!b[type].includes(a.id)) b[type].push(a.id);
+}
+function constraintRemove(studentId, type, otherId) {
+  const a = studentById(studentId), b = studentById(otherId);
+  if (a) a[type] = a[type].filter(id => id !== otherId);
+  if (b) b[type] = b[type].filter(id => id !== studentId);
+}
 function seatIdOf(studentId) {
   for (const k in state.placement) if (state.placement[k] === studentId) return k;
   return null;
@@ -870,14 +929,15 @@ function studentsFromCsv(text) {
 
   // Détection d'en-tête : recherche des mots-clés connus sur la première ligne
   const first = rows[0].map(normalizeHeader);
-  const known = ["nom","prenom","name","firstname","lastname","classe"];
+  const known = ["nom","prenom","name","firstname","lastname","classe","sexe","genre","gender"];
   let hasHeader = first.some(h => known.includes(h));
-  let nameIdx = -1, prenomIdx = -1;
+  let nameIdx = -1, prenomIdx = -1, genderIdx = -1;
 
   if (hasHeader) {
     nameIdx   = first.findIndex(h => h === "nom" || h === "lastname" || h === "name");
     prenomIdx = first.findIndex(h => h === "prenom" || h === "firstname");
-    if (nameIdx === -1 && prenomIdx === -1) {
+    genderIdx = first.findIndex(h => h === "sexe" || h === "genre" || h === "gender");
+    if (nameIdx === -1 && prenomIdx === -1 && genderIdx === -1) {
       // en-tête présent mais sans colonne nom identifiée -> on prend la 1re colonne de données
       hasHeader = true;
       nameIdx = 0;
@@ -887,6 +947,13 @@ function studentsFromCsv(text) {
     nameIdx = 0;
     if (rows[0].length >= 2) prenomIdx = 0; // heuristique : 2 colonnes => prenom+nom
   }
+
+  const genderOf = (v) => {
+    const g = normalizeHeader(v);
+    if (["m","g","h","masculin","masculine","garcon","homme","1"].includes(g)) return "M";
+    if (["f","fille","feminin","feminine","femme","2"].includes(g)) return "F";
+    return "";
+  };
 
   const startRow = hasHeader ? 1 : 0;
   const out = [];
@@ -907,7 +974,8 @@ function studentsFromCsv(text) {
     const key = name.toLowerCase();
     if (seen.has(key)) continue;   // éviter doublons simples
     seen.add(key);
-    out.push({ id: uid(), name, note: "" });
+    const gender = (hasHeader && genderIdx >= 0) ? genderOf(r[genderIdx] || "") : "";
+    out.push({ id: uid(), name, note: "", gender, sep: [], asso: [] });
   }
   return out;
 }
@@ -921,7 +989,35 @@ function render() {
   renderDetail();
   renderMeta();
   renderDrawHistory();
+  renderPrintList();
   applyAutosaveIfNeeded();
+}
+
+/* Liste de classe numérotée (visible uniquement à l'impression).
+   Numérotation depuis le tableau : rangée du bas d'abord, de gauche à droite. */
+function renderPrintList() {
+  const el = $("#printList");
+  if (!el) return;
+  const title = (state.className || "").trim();
+  const placed = [];
+  for (let r = state.rows - 1; r >= 0; r--) {
+    for (let c = 0; c < state.cols; c++) {
+      const sid = state.placement[`${r}-${c}`];
+      if (sid) placed.push({ s: studentById(sid), seat: `R${r + 1}·C${c + 1}` });
+    }
+  }
+  const unplaced = state.students.filter(s => !seatIdOf(s.id));
+  const date = new Date().toLocaleDateString("fr-FR");
+  let html = `<h3>Liste de classe${title ? " — " + escapeHtml(title) : ""} <span style="font-weight:400;font-size:9pt;">(au ${date})</span></h3>`;
+  if (placed.length > 0) {
+    html += "<ol>" + placed.map((p, i) =>
+      p.s ? `<li>${escapeHtml(p.s.name)} <span style="color:#555;">(${p.seat}${p.s.gender ? " · " + (p.s.gender === "M" ? "G" : "F") : ""})</span></li>` : ""
+    ).join("") + "</ol>";
+  }
+  if (unplaced.length > 0) {
+    html += `<p class="unplaced">Non placés : ${unplaced.map(s => escapeHtml(s.name)).join(", ")}</p>`;
+  }
+  el.innerHTML = html;
 }
 
 function renderMeta() {
@@ -983,6 +1079,14 @@ function buildCard(s, placed) {
   name.className = "name";
   name.textContent = s.name;
   el.appendChild(name);
+
+  if (s.gender) {
+    const gb = document.createElement("span");
+    gb.className = "g-badge g-" + s.gender;
+    gb.textContent = s.gender === "M" ? "♂" : "♀";
+    gb.title = s.gender === "M" ? "Garçon" : "Fille";
+    el.appendChild(gb);
+  }
 
   // mise en évidence recherche
   if (state.search && s.name.toLowerCase().includes(state.search.toLowerCase())) el.classList.add("search-hit");
@@ -1094,11 +1198,34 @@ function renderDetail() {
     <div class="row" style="gap:6px;flex-wrap:wrap;">
       <span class="badge quick" data-tag="dys">+ dys</span>
       <span class="badge quick" data-tag="doit être proche du tableau">+ doit être proche du tableau</span>
-      <span class="badge quick" data-tag="à séparer">+ à séparer</span>
       <span class="badge quick" data-tag="priorité">+ priorité</span>
       <span class="badge quick" data-tag="à surveiller">+ à surveiller</span>
       <span class="badge quick" data-tag="information urgente">+ information urgente</span>
       <span class="badge quick" data-tag="rattrapage devoir">+ rattrapage devoir</span>
+    </div>
+    <div class="row tight" style="align-items:center;">
+      <span style="font-size:12px;color:var(--text-soft);">Genre</span>
+      <select id="detailGender" style="flex:1;">
+        <option value="">Non précisé</option>
+        <option value="M"${s.gender === "M" ? " selected" : ""}>Garçon</option>
+        <option value="F"${s.gender === "F" ? " selected" : ""}>Fille</option>
+      </select>
+    </div>
+    <div class="row tight" style="flex-direction:column;align-items:stretch;gap:4px;">
+      <span style="font-size:12px;color:var(--text-soft);" title="Deux élèves « à séparer » ne sont jamais placés côte à côte au placement aléatoire">À séparer de…</span>
+      <div class="row" style="gap:6px;">
+        <select id="sepSelect" style="flex:1;min-width:0;"></select>
+        <button class="btn sm" id="sepAdd" title="Ajouter la contrainte">＋</button>
+      </div>
+      <div class="row" id="sepChips" style="gap:6px;flex-wrap:wrap;"></div>
+    </div>
+    <div class="row tight" style="flex-direction:column;align-items:stretch;gap:4px;">
+      <span style="font-size:12px;color:var(--text-soft);" title="Deux élèves « à placer à côté » sont mis sur des places voisines au placement aléatoire">À placer à côté de…</span>
+      <div class="row" style="gap:6px;">
+        <select id="assoSelect" style="flex:1;min-width:0;"></select>
+        <button class="btn sm" id="assoAdd" title="Ajouter la contrainte">＋</button>
+      </div>
+      <div class="row" id="assoChips" style="gap:6px;flex-wrap:wrap;"></div>
     </div>
     <div class="row" style="gap:6px;">
       <button class="btn sm" id="detailUnplace" ${seat ? '' : 'disabled'}>Retirer de la place</button>
@@ -1109,6 +1236,45 @@ function renderDetail() {
   const noteInput = $("#detailNote", body);
   noteInput.addEventListener("input", () => { s.note = noteInput.value; });
   noteInput.addEventListener("change", () => { render(); });
+
+  $("#detailGender", body).addEventListener("change", (e) => {
+    s.gender = e.target.value;
+    render();
+  });
+
+  /* Contraintes « à séparer » / « à placer à côté » : select + chips */
+  const buildConstraintUI = (type, selId, addId, chipsId) => {
+    const sel = $("#" + selId, body);
+    const others = state.students.filter(o => o.id !== s.id && !s[type].includes(o.id));
+    sel.innerHTML = others.length === 0
+      ? '<option value="">— aucun autre élève —</option>'
+      : others.map(o => `<option value="${o.id}">${escapeHtml(o.name)}</option>`).join("");
+    $("#" + addId, body).addEventListener("click", () => {
+      if (!sel.value) return;
+      constraintAdd(s.id, type, sel.value);
+      render();
+      selectStudent(s.id);
+    });
+    const chips = $("#" + chipsId, body);
+    chips.innerHTML = "";
+    for (const oid of s[type]) {
+      const o = studentById(oid);
+      if (!o) continue;
+      const chip = document.createElement("span");
+      chip.className = "badge" + (type === "sep" ? " note" : "");
+      chip.textContent = (type === "sep" ? "✖ " : "🔗 ") + o.name;
+      chip.title = type === "sep" ? "Cliquer pour retirer la contrainte « à séparer »" : "Cliquer pour retirer la contrainte « à côté »";
+      chip.style.cursor = "pointer";
+      chip.addEventListener("click", () => {
+        constraintRemove(s.id, type, oid);
+        render();
+        selectStudent(s.id);
+      });
+      chips.appendChild(chip);
+    }
+  };
+  buildConstraintUI("sep", "sepSelect", "sepAdd", "sepChips");
+  buildConstraintUI("asso", "assoSelect", "assoAdd", "assoChips");
 
   $$(".badge.quick", body).forEach(b => b.addEventListener("click", () => {
     const tag = b.dataset.tag;
@@ -1237,12 +1403,14 @@ function closeNoteModal() { $("#noteModal").classList.remove("open"); noteModalT
    Actions élèves / grille
    ========================================================================= */
 function setStudents(list, { merge=false } = {}) {
+  list = normalizeStudentList(list);
   if (merge) {
     const existing = new Map(state.students.map(s => [s.name.toLowerCase(), s]));
     for (const s of list) {
       const k = s.name.toLowerCase();
       if (!existing.has(k)) { state.students.push(s); existing.set(k, s); }
     }
+    state.students = normalizeStudentList(state.students);
   } else {
     state.students = list;
     state.placement = {};
@@ -1258,6 +1426,10 @@ function removeStudent(id) {
   const seat = seatIdOf(id);
   if (seat) delete state.placement[seat];
   state.students = state.students.filter(s => s.id !== id);
+  for (const s of state.students) {
+    s.sep = s.sep.filter(x => x !== id);
+    s.asso = s.asso.filter(x => x !== id);
+  }
   state.drawn.delete(id);
   if (state.selectedId === id) state.selectedId = null;
   render();
@@ -1340,9 +1512,10 @@ function buildAisleCheckbox(idx, aisleSet, word) {
  * Placement aléatoire intelligent.
  * Contraintes (si state.smartConstraints) :
  *   - "doit être proche du tableau" -> prioritairement dans la dernière rangée (bas du plan) si possible ;
- *   - "à séparer" -> deux élèves à séparer ne doivent pas être côte à côte
- *                    (adjacence horizontale directe, en ignorant les couloirs verticaux).
- * On tente un placement respectueux, avec repli heuristique si contrainte impossible.
+ *   - contraintes « à séparer de » -> deux élèves liés ne doivent pas être côte à côte ;
+ *   - contraintes « à placer à côté de » -> deux élèves liés placés sur des places voisines.
+ * Si state.altGender (et si les genres sont renseignés) : alterner garçons et filles côte à côte.
+ * On effectue plusieurs essais et on conserve le plan violant le moins de contraintes.
  */
 function isAisleBetween(c1, c2) {
   // un couloir vertical sépare deux colonnes adjacentes si la plus à gauche est marquée
@@ -1367,67 +1540,134 @@ function randomPlacement() {
       if (!state.emptySeats.has(id) && !state.placement[id]) allFree.push(id);
     }
   const toPlace = state.students.filter(s => !seatIdOf(s.id));
+  if (toPlace.length === 0) { toast("Aucun élève à placer.", ""); return; }
 
-  // On construit un "plan" temporaire à partir de l'état courant
-  const plan = { ...state.placement };   // seatId -> studentId
-  const free = new Set(allFree);
-
+  const smart = state.smartConstraints;
+  const alt = state.altGender;
   const shuffle = (arr) => { for (let i = arr.length - 1; i > 0; i--) { const j = Math.floor(Math.random()*(i+1)); [arr[i],arr[j]]=[arr[j],arr[i]]; } return arr; };
-
   const isFrontRowNeeded = (s) => /doit être proche du tableau/i.test(s.note || "");
-  const isSeparable = (s) => /à séparer/i.test(s.note || "");
 
-  // places de la rangée proche du tableau (bas du plan), libres
-  const frontFree = () => allFree.filter(id => id.startsWith((state.rows - 1) + "-") && free.has(id));
+  const seatRC = (seat) => seat.split("-").map(Number);
 
-  // 1) placer en priorité les élèves à placer près du tableau (bas du plan)
-  if (state.smartConstraints) {
-    const frontRow = shuffle(toPlace.filter(isFrontRowNeeded));
-    for (const s of frontRow) {
-      const spots = shuffle(frontFree());
-      if (spots.length > 0) {
-        const seat = spots[0];
-        plan[seat] = s.id; free.delete(seat);
-      }
+  /* Coût d'une place candidate pour un élève (plus bas = mieux). */
+  function seatCost(plan, seat, s) {
+    const [r, c] = seatRC(seat);
+    let cost = 0;
+    if (smart && isFrontRowNeeded(s) && r !== state.rows - 1) cost += 4;
+    let assoAdjacent = 0, assoPlaced = 0;
+    for (const nid of neighborSeats(r, c)) {
+      const oid = plan[nid];
+      if (!oid) continue;
+      const o = studentById(oid);
+      if (!o) continue;
+      if (smart && (s.sep.includes(oid) || o.sep.includes(s.id))) cost += 10;
+      if (smart && (s.asso.includes(oid) || o.asso.includes(s.id))) assoAdjacent++;
+      if (alt && s.gender && o.gender && s.gender === o.gender) cost += 3;
     }
+    if (smart && s.asso.length > 0) {
+      assoPlaced = s.asso.filter(id => planSeatOf(plan, id)).length;
+      if (assoAdjacent === 0 && assoPlaced > 0) cost += 5;
+    }
+    return cost - assoAdjacent * 5;
   }
 
-  // 2) placer les autres (et ceux non casés), en évitant 2 élèves à séparer côte à côte
-  const remaining = shuffle(toPlace.filter(s => !planSeatOf(plan, s.id)));
-  let separableSkipped = 0;
-  for (const s of remaining) {
-    const candidates = shuffle(Array.from(free));
-    let chosen = null;
-
-    if (state.smartConstraints && isSeparable(s)) {
-      // trouver une place sans voisin à séparer
-      for (const seat of candidates) {
-        const [r, c] = seat.split("-").map(Number);
-        const neigh = neighborSeats(r, c)
-          .map(nid => plan[nid])
-          .filter(Boolean)
-          .map(id => studentById(id));
-        if (!neigh.some(o => o && isSeparable(o))) { chosen = seat; break; }
+  /* Nombre de contraintes violées par un plan complet. */
+  function planViolations(plan) {
+    let v = 0;
+    const seenPair = new Set();
+    for (const seat in plan) {
+      const s = studentById(plan[seat]);
+      if (!s) continue;
+      const [r, c] = seatRC(seat);
+      const neigh = neighborSeats(r, c);
+      if (smart && isFrontRowNeeded(s) && r !== state.rows - 1) v++;
+      for (const nid of neigh) {
+        const oid = plan[nid];
+        if (!oid) continue;
+        const o = studentById(oid);
+        if (!o) continue;
+        const pk = [s.id, oid].sort().join("|");
+        if (smart && (s.sep.includes(oid) || o.sep.includes(s.id)) && !seenPair.has(pk)) { v++; seenPair.add(pk); }
+        if (alt && s.gender && o.gender && s.gender === o.gender) v++;
       }
-      // si aucune place « sûre », on prend quand même une place (contrainte relâchée)
-      if (!chosen) { separableSkipped++; chosen = candidates[0] || null; }
-    } else {
-      chosen = candidates[0] || null;
+      if (smart) for (const id of s.asso) {
+        const oid = planSeatOf(plan, id);
+        if (!oid) continue;
+        const pk = [s.id, id].sort().join("|");
+        if (seenPair.has(pk)) continue;
+        const [rr, cc] = seatRC(oid);
+        if (!neighborSeats(rr, cc).includes(seat)) { v++; seenPair.add(pk); }
+      }
+    }
+    return v;
+  }
+
+  function attempt() {
+    const plan = { ...state.placement };   // seatId -> studentId
+    const free = new Set(allFree);
+
+    // 1) placer d'abord les paires « à placer à côté de » sur deux places voisines
+    if (smart) {
+      const paired = new Set();
+      for (const s of shuffle([...toPlace])) {
+        if (paired.has(s.id)) continue;
+        const partner = s.asso.map(id => toPlace.find(x => x.id === id)).find(x => x && !paired.has(x.id));
+        if (!partner) continue;
+        let done = false;
+        for (const seat of shuffle(Array.from(free))) {
+          const [r, c] = seatRC(seat);
+          for (const nid of neighborSeats(r, c)) {
+            if (!free.has(nid)) continue;
+            plan[seat] = s.id; plan[nid] = partner.id;
+            free.delete(seat); free.delete(nid);
+            paired.add(s.id); paired.add(partner.id);
+            done = true; break;
+          }
+          if (done) break;
+        }
+      }
     }
 
-    if (chosen) { plan[chosen] = s.id; free.delete(chosen); }
+    // 2) élèves à placer près du tableau (rangée du bas)
+    if (smart) {
+      const frontRow = shuffle(toPlace.filter(isFrontRowNeeded).filter(s => !planSeatOf(plan, s.id)));
+      for (const s of frontRow) {
+        const spots = shuffle(Array.from(free).filter(id => id.startsWith((state.rows - 1) + "-")));
+        if (spots.length > 0) { plan[spots[0]] = s.id; free.delete(spots[0]); }
+      }
+    }
+
+    // 3) les autres : place de coût minimal (départage aléatoire entre égalités)
+    const remaining = shuffle(toPlace.filter(s => !planSeatOf(plan, s.id)));
+    for (const s of remaining) {
+      let best = null, bestCost = Infinity;
+      for (const seat of free) {
+        const cost = seatCost(plan, seat, s) + Math.random() * 0.01;
+        if (cost < bestCost) { bestCost = cost; best = seat; }
+      }
+      if (best) { plan[best] = s.id; free.delete(best); }
+    }
+    return plan;
+  }
+
+  // plusieurs essais : on garde le plan violant le moins de contraintes
+  let bestPlan = null, bestViol = Infinity;
+  for (let i = 0; i < 25; i++) {
+    const plan = attempt();
+    const v = planViolations(plan);
+    if (v < bestViol) { bestViol = v; bestPlan = plan; }
+    if (v === 0) break;
   }
 
   // appliquer le plan
-  state.placement = plan;
-  // retirer du tirage les éventuels orphelins
+  state.placement = bestPlan;
   render();
-  const placedCount = Object.keys(plan).length;
-  const frontPlaced = frontRowPlacedCount(plan);
+  const placedCount = Object.keys(bestPlan).length;
+  const frontPlaced = frontRowPlacedCount(bestPlan);
   let msg = `${placedCount} élève(s) placé(s).`;
   if (state.smartConstraints && frontPlaced > 0) msg += ` ${frontPlaced} à placer près du tableau (bas du plan).`;
-  if (separableSkipped > 0) msg += ` (${separableSkipped} élève(s) à séparer sans place isolée)`;
-  toast(msg, "ok");
+  if (bestViol > 0) msg += ` ${bestViol} contrainte(s) impossible(s) à respecter.`;
+  toast(msg, bestViol > 0 ? "" : "ok");
 }
 
 function planSeatOf(plan, studentId) {
@@ -1561,6 +1801,7 @@ function normalizeClassSnapshot(raw) {
     colAisles: Array.isArray(raw.colAisles) ? raw.colAisles : (Array.isArray(raw.colAisleAfter) ? raw.colAisleAfter : []),
     rowAisles: Array.isArray(raw.rowAisles) ? raw.rowAisles : [],
     smartConstraints: raw.smartConstraints !== false,
+    altGender: raw.altGender === true,
     drawn: Array.isArray(raw.drawn) ? raw.drawn : [],
     drawHistory: Array.isArray(raw.drawHistory) ? raw.drawHistory : [],
     selectedId: raw.selectedId || null,
@@ -1584,6 +1825,7 @@ function snapshotActiveClass() {
     colAisles: Array.from(state.colAisles),
     rowAisles: Array.from(state.rowAisles),
     smartConstraints: state.smartConstraints,
+    altGender: state.altGender,
     drawn: Array.from(state.drawn),
     drawHistory: state.drawHistory,
     selectedId: state.selectedId,
@@ -1594,7 +1836,7 @@ function snapshotActiveClass() {
 function loadClassSnapshot(raw) {
   const s = normalizeClassSnapshot(raw);
   state.className = s.className;
-  state.students = s.students;
+  state.students = normalizeStudentList(s.students);
   state.placement = s.placement;
   state.emptySeats = new Set(s.emptySeats);
   state.rows = s.rows;
@@ -1603,6 +1845,7 @@ function loadClassSnapshot(raw) {
   state.colAisles = new Set(s.colAisles);
   state.rowAisles = new Set(s.rowAisles);
   state.smartConstraints = s.smartConstraints;
+  state.altGender = s.altGender;
   state.drawn = new Set(s.drawn);
   state.drawHistory = s.drawHistory;
   state.selectedId = s.selectedId;
@@ -1615,6 +1858,7 @@ function loadClassSnapshot(raw) {
   $("#inRows").value = state.rows; $("#inCols").value = state.cols;
   $("#chkTableau").checked = state.showTableau;
   $("#chkSmart").checked = state.smartConstraints;
+  $("#chkAlt").checked = state.altGender;
   syncAisleSelectors();
   render();
 }
@@ -1700,7 +1944,7 @@ function buildSaveData() {
   commitActiveClass();
   return {
     app: "plan-de-classe",
-    version: 3,
+    version: 4,
     savedAt: new Date().toISOString(),
     activeTab,
     classes: classes.map(s => ({
@@ -1714,6 +1958,7 @@ function buildSaveData() {
       colAisles: s.colAisles,
       rowAisles: s.rowAisles,
       smartConstraints: s.smartConstraints,
+      altGender: s.altGender,
       drawn: s.drawn,
       drawHistory: s.drawHistory,
     })),
@@ -1978,6 +2223,7 @@ function init() {
 
   // Contraintes intelligentes
   $("#chkSmart").addEventListener("change", (e) => { state.smartConstraints = e.target.checked; });
+  $("#chkAlt").addEventListener("change", (e) => { state.altGender = e.target.checked; });
 
   // Recherche & filtres
   $("#searchInput").addEventListener("input", (e) => { state.search = e.target.value.trim(); renderReserve(); renderGrid(); });
