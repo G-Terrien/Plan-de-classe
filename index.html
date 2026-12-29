@@ -239,6 +239,18 @@ input, select, textarea { font-family: inherit; }
 .card.dragging { opacity: .4; }
 .card.over { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent) inset; }
 .card.placed { cursor: grab; }
+/* Contraintes violées : rouge dur (séparer/vis-à-vis), orange doux (à côté) */
+.card.conflict-hard { position: relative; border-color: var(--danger) !important; box-shadow: 0 0 0 2px var(--danger) inset; }
+.card.conflict-hard::before {
+  content: "⚠"; position: absolute; top: 1px; right: 3px; font-size: 10px; color: var(--danger);
+}
+.card.conflict-soft { border-color: var(--warn) !important; box-shadow: 0 0 0 2px var(--warn) inset; }
+/* Cible de recherche : défilement + pulsation */
+.seat.seek { animation: seek-pulse 1.2s ease-in-out 2; }
+@keyframes seek-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(47,111,237,0); }
+  50% { box-shadow: 0 0 0 4px rgba(47,111,237,.55); }
+}
 .card .name { flex: 1; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .card.has-note::after {
   content: "";
@@ -467,6 +479,20 @@ input, select, textarea { font-family: inherit; }
 .draw-history .h-row span:first-child { color: var(--text); }
 .draw-history .h-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; display: inline-block; }
 
+/* Groupes équitables */
+.group-box {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-soft);
+  padding: 6px 8px;
+  margin-top: 6px;
+}
+.group-box .group-label {
+  font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em;
+  color: var(--text-faint); margin-bottom: 4px;
+}
+.group-box .chip { margin: 0; }
+
 /* ---------- Modale ---------- */
 .modal-backdrop {
   position: fixed; inset: 0; background: rgba(10,15,25,.45);
@@ -573,6 +599,10 @@ input, select, textarea { font-family: inherit; }
   <button class="btn" id="btnPrint" title="Imprimer / Exporter PDF">
     <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9V3h12v6M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2M6 14h12v7H6z"/></svg>
     Imprimer / PDF
+  </button>
+  <button class="btn" id="btnPng" title="Exporter le plan en image PNG (pratique pour l'envoyer par mail)">
+    <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 19V5a2 2 0 00-2-2H5a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2zM8.5 13l3.5 4 3.5-4M14 8a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0z"/></svg>
+    Exporter PNG
   </button>
 
   <button class="btn icon ghost" id="btnTheme" title="Basculer mode clair / sombre" aria-label="Thème">
@@ -714,6 +744,18 @@ input, select, textarea { font-family: inherit; }
       </div>
       <div class="draw-result" id="drawResult"></div>
       <div class="draw-history" id="drawHistory"></div>
+      <div class="row tight" style="gap:6px;border-top:1px solid var(--border);padding-top:8px;">
+        <label class="field" style="flex:1;">Groupes de
+          <select id="groupSize">
+            <option value="2">2</option>
+            <option value="3" selected>3</option>
+            <option value="4">4</option>
+            <option value="5">5</option>
+          </select>
+        </label>
+        <button class="btn sm" id="btnGroups" style="align-self:flex-end;" title="Groupes équilibrés garçons/filles, sans les élèves à séparer ni vis-à-vis">Groupes équitables</button>
+      </div>
+      <div id="groupsResult"></div>
     </div>
 
     <div class="panel">
@@ -726,6 +768,7 @@ input, select, textarea { font-family: inherit; }
       <p style="font-size:11px;color:var(--text-faint);margin:6px 0 0;">
         Enregistre automatiquement dans ce navigateur (localStorage). Désactivable.
       </p>
+      <p style="font-size:11px;color:var(--text-faint);margin:6px 0 0;" id="storageInfo" title="Espace utilisé par le navigateur pour cet application"></p>
     </div>
 
     <div class="panel">
@@ -845,7 +888,7 @@ function toast(msg, kind="") {
 
 function studentById(id) { return state.students.find(s => s.id === id) || null; }
 
-/* Normalise un objet élève : champs contraintes (sep/asso) et genre garantis présents. */
+/* Normalise un objet élève : champs contraintes (sep/asso/face) et genre garantis présents. */
 function normalizeStudent(s) {
   s = s || {};
   const g = (s.gender === "M" || s.gender === "F") ? s.gender : "";
@@ -856,6 +899,7 @@ function normalizeStudent(s) {
     gender: g,
     sep: Array.isArray(s.sep) ? s.sep.filter(Boolean) : [],
     asso: Array.isArray(s.asso) ? s.asso.filter(Boolean) : [],
+    face: Array.isArray(s.face) ? s.face.filter(Boolean) : [],
   };
 }
 
@@ -866,12 +910,14 @@ function normalizeStudentList(list) {
   for (const s of out) {
     s.sep = Array.from(new Set(s.sep.filter(id => ids.has(id) && id !== s.id)));
     s.asso = Array.from(new Set(s.asso.filter(id => ids.has(id) && id !== s.id)));
+    s.face = Array.from(new Set(s.face.filter(id => ids.has(id) && id !== s.id)));
   }
   return out;
 }
 
-/* Contraintes relationnelles (symétriques : stockées des deux côtés). type: "sep" | "asso" */
+/* Contraintes relationnelles (symétriques : stockées des deux côtés). type: "sep" | "asso" | "face" */
 function constraintAdd(studentId, type, otherId) {
+  if (!["sep","asso","face"].includes(type)) return;
   const a = studentById(studentId), b = studentById(otherId);
   if (!a || !b || a.id === b.id) return;
   if (!a[type].includes(b.id)) a[type].push(b.id);
@@ -1066,9 +1112,14 @@ function drawColorIdxOf(studentId) {
   return 0;
 }
 
+/* Conflits en cours (mis à jour à chaque rendu de la grille). */
+let currentConflicts = { hard: new Set(), soft: new Set() };
+
 function buildCard(s, placed) {
   const el = document.createElement("div");
-  el.className = "card" + (placed ? " placed" : "") + (s.note.trim() ? " has-note" : "") + (isUrgent(s) ? " has-urgent" : "") + (state.drawn.has(s.id) ? " drawn dcol-" + drawColorIdxOf(s.id) : "");
+  el.className = "card" + (placed ? " placed" : "") + (s.note.trim() ? " has-note" : "") + (isUrgent(s) ? " has-urgent" : "") + (state.drawn.has(s.id) ? " drawn dcol-" + drawColorIdxOf(s.id) : "")
+    + (currentConflicts.hard.has(s.id) ? " conflict-hard" : "")
+    + (currentConflicts.soft.has(s.id) ? " conflict-soft" : "");
   el.draggable = true;
   el.dataset.sid = s.id;
   el.tabIndex = 0;
@@ -1109,6 +1160,7 @@ function gridColTemplate() {
 }
 
 function renderGrid() {
+  currentConflicts = conflictingStudentIds();
   const grid = $("#grid");
   grid.innerHTML = "";
   grid.style.gridTemplateColumns = gridColTemplate();
@@ -1162,9 +1214,30 @@ function renderGrid() {
       grid.appendChild(aisle);
     }
   }
+
+  // Recherche : si un seul élève correspond et qu'il est placé, défiler jusqu'à sa place
+  if (state.search && state.search.length >= 2) {
+    const q = state.search.toLowerCase();
+    const hits = state.students.filter(s => s.name.toLowerCase().includes(q));
+    if (hits.length === 1) {
+      const seat = seatIdOf(hits[0].id);
+      if (seat) {
+        const el = grid.querySelector(`[data-seat="${seat}"]`);
+        if (el) {
+          if (typeof el.scrollIntoView === "function") {
+            try { el.scrollIntoView({ block: "center", inline: "center", behavior: "smooth" }); } catch (_) { el.scrollIntoView(); }
+          }
+          el.classList.remove("seek");
+          void el.offsetWidth; // relancer l'animation
+          el.classList.add("seek");
+        }
+      }
+    }
+  }
 }
 
 function toggleEmptySeat(id) {
+  pushUndo();
   // neutraliser libère l'élève éventuel
   if (state.emptySeats.has(id)) {
     state.emptySeats.delete(id);
@@ -1226,6 +1299,14 @@ function renderDetail() {
       </div>
       <div class="row" id="assoChips" style="gap:6px;flex-wrap:wrap;"></div>
     </div>
+    <div class="row tight" style="flex-direction:column;align-items:stretch;gap:4px;">
+      <span style="font-size:12px;color:var(--text-soft);" title="Deux élèves « vis-à-vis » ne sont jamais placés l'un derrière l'autre au placement aléatoire">Pas en face de… (vis-à-vis)</span>
+      <div class="row" style="gap:6px;">
+        <select id="faceSelect" style="flex:1;min-width:0;"></select>
+        <button class="btn sm" id="faceAdd" title="Ajouter la contrainte">＋</button>
+      </div>
+      <div class="row" id="faceChips" style="gap:6px;flex-wrap:wrap;"></div>
+    </div>
     <div class="row" style="gap:6px;">
       <button class="btn sm" id="detailUnplace" ${seat ? '' : 'disabled'}>Retirer de la place</button>
       <button class="btn danger sm" id="detailDelete">Supprimer l'élève</button>
@@ -1261,8 +1342,8 @@ function renderDetail() {
       if (!o) continue;
       const chip = document.createElement("span");
       chip.className = "badge" + (type === "sep" ? " note" : "");
-      chip.textContent = (type === "sep" ? "✖ " : "🔗 ") + o.name;
-      chip.title = type === "sep" ? "Cliquer pour retirer la contrainte « à séparer »" : "Cliquer pour retirer la contrainte « à côté »";
+      chip.textContent = (type === "sep" ? "✖ " : type === "face" ? "↕ " : "🔗 ") + o.name;
+      chip.title = type === "sep" ? "Cliquer pour retirer la contrainte « à séparer »" : type === "face" ? "Cliquer pour retirer la contrainte « pas en face »" : "Cliquer pour retirer la contrainte « à côté »";
       chip.style.cursor = "pointer";
       chip.addEventListener("click", () => {
         constraintRemove(s.id, type, oid);
@@ -1274,6 +1355,7 @@ function renderDetail() {
   };
   buildConstraintUI("sep", "sepSelect", "sepAdd", "sepChips");
   buildConstraintUI("asso", "assoSelect", "assoAdd", "assoChips");
+  buildConstraintUI("face", "faceSelect", "faceAdd", "faceChips");
 
   $$(".badge.quick", body).forEach(b => b.addEventListener("click", () => {
     const tag = b.dataset.tag;
@@ -1361,6 +1443,7 @@ function attachReserveDrop() {
  */
 function moveStudent(studentId, fromSeat, toSeat) {
   if (fromSeat === toSeat) return;
+  pushUndo();
   // 1. libérer l'ancienne position
   if (fromSeat) delete state.placement[fromSeat];
   // 2. échange si cible occupée par un autre
@@ -1399,10 +1482,40 @@ function openNoteModal(studentId) {
 function closeNoteModal() { $("#noteModal").classList.remove("open"); noteModalTarget = null; }
 
 /* =========================================================================
+   Annulation (Ctrl+Z) : pile d'instantanés de la classe active
+   ========================================================================= */
+const UNDO_MAX = 30;
+let undoStack = [];
+
+function pushUndo() {
+  // copies profondes : les mutations suivantes ne doivent pas modifier l'instantané
+  const snap = snapshotActiveClass();
+  snap.placement = { ...snap.placement };
+  snap.emptySeats = Array.from(snap.emptySeats);
+  snap.colAisles = Array.from(snap.colAisles);
+  snap.rowAisles = Array.from(snap.rowAisles);
+  snap.students = snap.students.map(s => ({ ...s, sep: [...s.sep], asso: [...s.asso], face: [...s.face] }));
+  snap.drawn = Array.from(snap.drawn);
+  snap.drawHistory = state.drawHistory.slice();
+  undoStack.push(snap);
+  if (undoStack.length > UNDO_MAX) undoStack.shift();
+}
+
+function undoLast() {
+  if (undoStack.length === 0) { toast("Rien à annuler.", ""); return; }
+  const snap = undoStack.pop();
+  loadClassSnapshot(snap);
+  commitActiveClass();
+  renderTabs();
+  toast("Annulé.", "ok");
+}
+
+/* =========================================================================
    Actions élèves / grille
    ========================================================================= */
 function setStudents(list, { merge=false } = {}) {
   list = normalizeStudentList(list);
+  if (!merge) pushUndo();
   if (merge) {
     const existing = new Map(state.students.map(s => [s.name.toLowerCase(), s]));
     for (const s of list) {
@@ -1422,12 +1535,14 @@ function setStudents(list, { merge=false } = {}) {
 }
 
 function removeStudent(id) {
+  pushUndo();
   const seat = seatIdOf(id);
   if (seat) delete state.placement[seat];
   state.students = state.students.filter(s => s.id !== id);
   for (const s of state.students) {
     s.sep = s.sep.filter(x => x !== id);
     s.asso = s.asso.filter(x => x !== id);
+    s.face = s.face.filter(x => x !== id);
   }
   state.drawn.delete(id);
   if (state.selectedId === id) state.selectedId = null;
@@ -1435,6 +1550,7 @@ function removeStudent(id) {
 }
 
 function applyGrid() {
+  pushUndo();
   const r = Math.max(1, Math.min(20, parseInt($("#inRows").value, 10) || 1));
   const c = Math.max(1, Math.min(20, parseInt($("#inCols").value, 10) || 1));
   $("#inRows").value = r; $("#inCols").value = c;
@@ -1530,6 +1646,52 @@ function neighborSeats(r, c) {
   return out;
 }
 
+/* Places directement devant / derrière (vis-à-vis, même colonne). */
+function verticalNeighborSeats(r, c) {
+  const out = [];
+  if (r - 1 >= 0) out.push(`${r-1}-${c}`);
+  if (r + 1 < state.rows) out.push(`${r+1}-${c}`);
+  return out;
+}
+
+/* Élèves en situation de contrainte violée dans le plan courant.
+   hard : « à séparer » côte à côte ou « vis-à-vis » devant/derrière (rouge)
+   soft : « à placer à côté » non voisins (orange) */
+function conflictingStudentIds() {
+  const hard = new Set(), soft = new Set();
+  const seenPair = new Set();
+  for (const seat in state.placement) {
+    const s = studentById(state.placement[seat]);
+    if (!s) continue;
+    const [r, c] = seat.split("-").map(Number);
+    const mark = (otherId, type, set) => {
+      const pk = [s.id, otherId].sort().join("|" + type);
+      if (seenPair.has(pk)) return;
+      seenPair.add(pk);
+      set.add(s.id); set.add(otherId);
+    };
+    for (const nid of neighborSeats(r, c)) {
+      const oid = state.placement[nid];
+      if (!oid) continue;
+      const o = studentById(oid);
+      if (o && (s.sep.includes(oid) || o.sep.includes(s.id))) mark(oid, "sep", hard);
+    }
+    for (const nid of verticalNeighborSeats(r, c)) {
+      const oid = state.placement[nid];
+      if (!oid) continue;
+      const o = studentById(oid);
+      if (o && (s.face.includes(oid) || o.face.includes(s.id))) mark(oid, "face", hard);
+    }
+    for (const oid of s.asso) {
+      const oseat = seatIdOf(oid);
+      if (!oseat) continue;
+      const [rr, cc] = oseat.split("-").map(Number);
+      if (!neighborSeats(rr, cc).includes(seat)) { soft.add(s.id); soft.add(oid); }
+    }
+  }
+  return { hard, soft };
+}
+
 function randomPlacement() {
   // liste des places libres (hors neutralisées, hors déjà occupées)
   const allFree = [];
@@ -1563,6 +1725,14 @@ function randomPlacement() {
       if (smart && (s.asso.includes(oid) || o.asso.includes(s.id))) assoAdjacent++;
       if (alt && s.gender && o.gender && s.gender === o.gender) cost += 3;
     }
+    if (smart) {
+      for (const nid of verticalNeighborSeats(r, c)) {
+        const oid = plan[nid];
+        if (!oid) continue;
+        const o = studentById(oid);
+        if (o && (s.face.includes(oid) || o.face.includes(s.id))) cost += 10;
+      }
+    }
     if (smart && s.asso.length > 0) {
       assoPlaced = s.asso.filter(id => planSeatOf(plan, id)).length;
       if (assoAdjacent === 0 && assoPlaced > 0) cost += 5;
@@ -1588,6 +1758,14 @@ function randomPlacement() {
         const pk = [s.id, oid].sort().join("|");
         if (smart && (s.sep.includes(oid) || o.sep.includes(s.id)) && !seenPair.has(pk)) { v++; seenPair.add(pk); }
         if (alt && s.gender && o.gender && s.gender === o.gender) v++;
+      }
+      if (smart) for (const nid of verticalNeighborSeats(r, c)) {
+        const oid = plan[nid];
+        if (!oid) continue;
+        const o = studentById(oid);
+        if (!o) continue;
+        const pk = [s.id, oid].sort().join("|f");
+        if ((s.face.includes(oid) || o.face.includes(s.id)) && !seenPair.has(pk)) { v++; seenPair.add(pk); }
       }
       if (smart) for (const id of s.asso) {
         const oid = planSeatOf(plan, id);
@@ -1659,6 +1837,7 @@ function randomPlacement() {
   }
 
   // appliquer le plan
+  pushUndo();
   state.placement = bestPlan;
   render();
   const placedCount = Object.keys(bestPlan).length;
@@ -1684,6 +1863,7 @@ function frontRowPlacedCount(plan) {
 }
 
 function clearSeats() {
+  pushUndo();
   state.placement = {};
   state.drawn = new Set();
   render();
@@ -1780,6 +1960,80 @@ function resetDraw() {
   renderGrid();
   renderReserve();
   toast("Historique de tirage remis à zéro.");
+}
+
+/* ---------- Groupes équitables ----------
+   Répartit toute la classe en groupes de taille fixe :
+   - garçons et filles distribués à parts égales dans chaque groupe ;
+   - les élèves « à séparer » et « vis-à-vis » jamais dans le même groupe.
+   Plusieurs tirages aléatoires, on garde le meilleur score. */
+function makeBalancedGroups() {
+  const size = Math.max(2, Math.min(5, parseInt($("#groupSize").value, 10) || 3));
+  const all = state.students.slice();
+  if (all.length < size) { toast("Pas assez d'élèves pour des groupes de " + size + ".", "err"); return; }
+  const shuffle = (arr) => { for (let i = arr.length - 1; i > 0; i--) { const j = Math.floor(Math.random()*(i+1)); [arr[i],arr[j]]=[arr[j],arr[i]]; } return arr; };
+
+  const nGroups = Math.max(1, Math.round(all.length / size));
+
+  const groupScore = (g) => {
+    let v = 0;
+    for (let i = 0; i < g.length; i++) {
+      for (let j = i + 1; j < g.length; j++) {
+        const a = g[i], b = g[j];
+        if (a.sep.includes(b.id) || b.sep.includes(a.id)) v += 10;
+        if (a.face.includes(b.id) || b.face.includes(a.id)) v += 10;
+      }
+    }
+    return v;
+  };
+
+  const attempt = () => {
+    // pool alterné garçon/fille, mélangé à l'intérieur de chaque genre à chaque tentative
+    const bs = shuffle(all.filter(s => s.gender === "M").slice());
+    const gs = shuffle(all.filter(s => s.gender === "F").slice());
+    const os = shuffle(all.filter(s => s.gender !== "M" && s.gender !== "F").slice());
+    const p = [];
+    for (let i = 0; i < Math.max(bs.length, gs.length); i++) {
+      if (i < bs.length) p.push(bs[i]);
+      if (i < gs.length) p.push(gs[i]);
+    }
+    for (const s of os) p.push(s);
+    const target = Math.ceil(p.length / nGroups);
+    // tranches consécutives du pool alterné : chaque groupe reçoit un mélange équilibré
+    const groups = [];
+    for (let i = 0; i < nGroups; i++) groups.push(p.slice(i * target, (i + 1) * target));
+    let score = 0;
+    for (const g of groups) score += groupScore(g);
+    return { groups, score };
+  };
+
+  let best = null;
+  for (let t = 0; t < 300; t++) {
+    const a = attempt();
+    if (!best || a.score < best.score) best = a;
+    if (best.score === 0) break;
+  }
+
+  const box = $("#groupsResult");
+  box.innerHTML = "";
+  best.groups.forEach((g, i) => {
+    if (g.length === 0) return;
+    const div = document.createElement("div");
+    div.className = "group-box";
+    const label = document.createElement("div");
+    label.className = "group-label";
+    label.textContent = `Groupe ${i + 1}`;
+    div.appendChild(label);
+    g.forEach(s => {
+      const c = document.createElement("span");
+      c.className = "chip" + (s.gender === "M" ? " ccol-1" : s.gender === "F" ? " ccol-5" : "");
+      c.textContent = s.name;
+      div.appendChild(c);
+    });
+    box.appendChild(div);
+  });
+  const n = best.groups.filter(g => g.length > 0).length;
+  toast(`${n} groupe(s) de ${size} constitué(s)` + (best.score > 0 ? ` — ${Math.round(best.score/10)} contrainte(s) impossible(s) à éviter.` : "."), best.score > 0 ? "" : "ok");
 }
 
 /* =========================================================================
@@ -2101,9 +2355,30 @@ function loadJsonData(data) {
   toast("Plan chargé.", "ok");
 }
 
+let dirAutosaveTimer = null;
+
 function autosaveNow() {
   if (!state.autosave) return;
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(buildSaveData())); } catch (_) {}
+  // auto-save dans le dossier mémorisé (Chrome/Edge, File System Access), avec délai de regroupement
+  if (window.showDirectoryPicker) {
+    clearTimeout(dirAutosaveTimer);
+    dirAutosaveTimer = setTimeout(dirAutosaveWrite, 800);
+  }
+}
+
+/* Écrit silencieusement le plan dans le dossier d'enregistrement (si déjà autorisé). */
+async function dirAutosaveWrite() {
+  if (!state.autosave) return;
+  try {
+    const dir = await getSaveDir(false);
+    if (!dir) return;
+    const fh = await dir.getFileHandle("plan-de-classe.json", { create: true });
+    const w = await fh.createWritable();
+    await w.write(JSON.stringify(buildSaveData(), null, 2));
+    await w.close();
+    try { $("#saveDirName").title = `Auto-save actif : écrit à chaque modification dans « ${dir.name} »`; } catch (_) {}
+  } catch (_) { /* pas de dossier disponible : l'auto-save navigateur seul reste actif */ }
 }
 function applyAutosaveIfNeeded() { autosaveNow(); }
 
@@ -2114,6 +2389,132 @@ function loadAutosave() {
     loadJsonData(JSON.parse(raw));
     return true;
   } catch (_) { return false; }
+}
+
+/* =========================================================================
+   Export PNG du plan (canvas) — image autonome, pratique pour un mail
+   ========================================================================= */
+function exportPng() {
+  const canvas = document.createElement("canvas");
+  const ctx = canvas.getContext("2d");
+  if (!ctx) { toast("Export PNG indisponible dans ce navigateur.", "err"); return; }
+
+  const seatW = 190, seatH = 104, aisle = 34, margin = 40, titleH = 64, tableauH = 46;
+  const colAisleCount = Array.from(state.colAisles).filter(c => c < state.cols - 1).length;
+  const rowAisleCount = Array.from(state.rowAisles).filter(r => r < state.rows - 1).length;
+  canvas.width = margin * 2 + state.cols * seatW + colAisleCount * aisle;
+  canvas.height = margin * 2 + titleH + state.rows * seatH + rowAisleCount * aisle + (state.showTableau ? tableauH : 0);
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  // titre
+  ctx.fillStyle = "#111827";
+  ctx.font = "bold 28px sans-serif";
+  ctx.textAlign = "left";
+  ctx.fillText((state.className || "Plan de classe").trim() || "Plan de classe", margin, margin + 26);
+  ctx.font = "13px sans-serif";
+  ctx.fillStyle = "#6b7280";
+  const date = new Date().toLocaleDateString("fr-FR");
+  ctx.fillText(`${placedCount()} élève(s) placé(s) · ${date}`, margin, margin + 48);
+
+  const conflicts = conflictingStudentIds();
+  const x0 = margin, y0 = margin + titleH;
+  let y = y0;
+  for (let r = 0; r < state.rows; r++) {
+    let x = x0;
+    for (let c = 0; c < state.cols; c++) {
+      const id = `${r}-${c}`;
+      // cadre de la place
+      ctx.strokeStyle = "#9ca3af";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(x, y, seatW, seatH);
+      ctx.fillStyle = "#f9fafb";
+      ctx.fillRect(x + 1, y + 1, seatW - 2, seatH - 2);
+
+      const sid = state.placement[id];
+      const s = sid ? studentById(sid) : null;
+      // repère de place
+      ctx.fillStyle = "#9ca3af";
+      ctx.font = "12px sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillText(`R${r+1}·C${c+1}`, x + 8, y + 20);
+
+      if (s) {
+        // fond coloré si conflit de contrainte
+        if (conflicts.hard.has(s.id)) { ctx.fillStyle = "#fee2e2"; ctx.fillRect(x + 1, y + 1, seatW - 2, seatH - 2); }
+        else if (conflicts.soft.has(s.id)) { ctx.fillStyle = "#fef3c7"; ctx.fillRect(x + 1, y + 1, seatW - 2, seatH - 2); }
+        // nom (couper si trop long)
+        ctx.fillStyle = "#111827";
+        ctx.font = "bold 16px sans-serif";
+        ctx.textAlign = "center";
+        let name = s.name;
+        while (ctx.measureText(name).width > seatW - 20 && name.length > 4) name = name.slice(0, -2);
+        ctx.fillText(name, x + seatW / 2, y + seatH / 2 + 4, seatW - 16);
+        // genre + annotation
+        ctx.font = "12px sans-serif";
+        ctx.fillStyle = "#6b7280";
+        const sub = [
+          s.gender === "M" ? "Garçon" : s.gender === "F" ? "Fille" : "",
+          s.note.trim() ? "📝 " + s.note.trim() : ""
+        ].filter(Boolean).join(" · ");
+        if (sub) ctx.fillText(sub, x + seatW / 2, y + seatH - 14, seatW - 16);
+      } else if (state.emptySeats.has(id)) {
+        ctx.fillStyle = "#e5e7eb";
+        ctx.fillRect(x + 1, y + 1, seatW - 2, seatH - 2);
+        ctx.fillStyle = "#9ca3af";
+        ctx.font = "13px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("neutralisée", x + seatW / 2, y + seatH / 2 + 4);
+      }
+      x += seatW;
+      if (state.colAisles.has(c) && c < state.cols - 1) x += aisle;
+    }
+    y += seatH;
+    if (state.rowAisles.has(r) && r < state.rows - 1) y += aisle;
+  }
+
+  // repère tableau (bas du plan = tableau)
+  if (state.showTableau) {
+    ctx.fillStyle = "#e5e7eb";
+    ctx.fillRect(x0, y + 14, canvas.width - margin * 2, tableauH - 28);
+    ctx.fillStyle = "#374151";
+    ctx.font = "bold 16px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("TABLEAU", x0 + (canvas.width - margin * 2) / 2, y + 34);
+  }
+
+  // téléchargement
+  const fname = `plan-de-classe-${(state.className || "").trim().toLowerCase().replace(/[^a-z0-9]+/g, "-") || "classe"}-${new Date().toISOString().slice(0,10)}.png`;
+  const url = canvas.toDataURL("image/png");
+  const a = document.createElement("a");
+  a.href = url; a.download = fname;
+  document.body.appendChild(a); a.click(); a.remove();
+  toast("Image PNG téléchargée.", "ok");
+}
+
+/* Affiche l'état du stockage navigateur : persistance accordée + espace utilisé.
+   Avertit si le navigateur peut purger les données (localStorage non persistant). */
+async function refreshStorageInfo() {
+  const el = $("#storageInfo");
+  if (!el) return;
+  let txt = "";
+  try {
+    if (navigator.storage && navigator.storage.estimate) {
+      const { usage = 0, quota = 0 } = await navigator.storage.estimate();
+      const ko = Math.max(1, Math.round(usage / 1024));
+      txt = `Données du navigateur : ${ko} Ko`;
+      if (quota > 0) txt += ` sur ${(quota / 1024 / 1024 / 1024).toFixed(1)} Go`;
+    }
+    if (navigator.storage && navigator.storage.persisted) {
+      const persisted = await navigator.storage.persisted();
+      txt += persisted ? " · stockage persistant ✔" : " · stockage non persistant (peut être purgé par le navigateur)";
+    }
+  } catch (_) {}
+  el.textContent = txt;
+  // avertissement doux : pas d'auto-save = risque de perte en changeant de navigateur/poste
+  if (!state.autosave) {
+    el.textContent = (txt ? txt + " — " : "") + "Pensez à activer l'auto-save ou à télécharger le plan (JSON) régulièrement.";
+  }
 }
 
 /* =========================================================================
@@ -2199,6 +2600,7 @@ function init() {
   });
 
   $("#btnPrint").addEventListener("click", () => window.print());
+  $("#btnPng").addEventListener("click", exportPng);
   $("#btnTheme").addEventListener("click", toggleTheme);
 
   // Configuration grille
@@ -2236,6 +2638,7 @@ function init() {
   // Tirage
   $("#btnDraw").addEventListener("click", doDraw);
   $("#btnDrawReset").addEventListener("click", resetDraw);
+  $("#btnGroups").addEventListener("click", makeBalancedGroups);
 
   // Autosave
   $("#chkAutosave").addEventListener("change", (e) => {
@@ -2243,7 +2646,16 @@ function init() {
     try { localStorage.setItem("plan-de-classe:autosave-on", state.autosave ? "1" : "0"); } catch(_) {}
     if (state.autosave) { autosaveNow(); toast("Auto-save activé.", "ok"); }
     else toast("Auto-save désactivé.");
+    refreshStorageInfo();
   });
+
+  // Pérennité des données : demander le stockage persistant + afficher l'espace occupé
+  try {
+    if (navigator.storage && navigator.storage.persist) {
+      navigator.storage.persist().then(() => refreshStorageInfo()).catch(() => {});
+    }
+  } catch (_) {}
+  refreshStorageInfo();
 
   // Dossier d'enregistrement des plans JSON
   $("#btnChangeSaveDir").addEventListener("click", changeSaveDir);
@@ -2275,6 +2687,14 @@ function init() {
     // "/" place le focus sur la recherche
     if (e.key === "/" && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) {
       e.preventDefault(); $("#searchInput").focus();
+    }
+    // Ctrl+Z : annuler le dernier déplacement / placement / suppression
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)) {
+      e.preventDefault(); undoLast();
+    }
+    // "+"/"-" : zoom du plan
+    if ((e.key === "+" || e.key === "-") && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) {
+      e.key === "+" ? zoomIn() : zoomOut();
     }
   });
 
