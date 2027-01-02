@@ -493,6 +493,76 @@ input, select, textarea { font-family: inherit; }
 }
 .group-box .chip { margin: 0; }
 
+/* ---------- Cérémonie de tirage ---------- */
+.draw-ceremony {
+  position: fixed; inset: 0; z-index: 100;
+  display: none; align-items: center; justify-content: center;
+  background: color-mix(in srgb, var(--bg) 72%, transparent);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  cursor: pointer;
+}
+.draw-ceremony.open { display: flex; }
+.ceremony-inner {
+  display: flex; flex-direction: column; align-items: center; gap: 14px;
+  padding: 28px 34px; max-width: min(92vw, 720px);
+}
+.ceremony-title {
+  font-size: 15px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase;
+  color: var(--text-faint);
+}
+.slot-window {
+  position: relative; overflow: hidden;
+  width: min(88vw, 560px); height: 108px;
+  border-radius: 14px;
+  background: var(--bg-elev);
+  border: 2px solid var(--border-strong);
+  box-shadow: var(--shadow), inset 0 10px 18px rgba(0,0,0,.06), inset 0 -10px 18px rgba(0,0,0,.06);
+  display: flex; align-items: center; justify-content: center;
+}
+.slot-name {
+  font-size: 34px; font-weight: 800; color: var(--text);
+  max-width: 92%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  transition: color .15s;
+}
+.slot-name.spin { color: var(--text-faint); filter: blur(1.2px); }
+.slot-name.land { animation: land-pop .5s cubic-bezier(.2,1.6,.4,1); }
+@keyframes land-pop {
+  0% { transform: scale(1.6); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
+}
+.ceremony-cards { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+.ceremony-card {
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  min-width: 132px; padding: 12px 16px;
+  border-radius: 12px;
+  background: var(--bg-panel);
+  border: 2px solid var(--cer-color, var(--accent));
+  box-shadow: var(--shadow);
+  animation: card-flip .55s cubic-bezier(.2,1.4,.4,1) both;
+  transform-style: preserve-3d;
+}
+@keyframes card-flip {
+  0% { transform: rotateY(90deg) scale(.8); opacity: 0; }
+  100% { transform: rotateY(0) scale(1); opacity: 1; }
+}
+.ceremony-card .c-name { font-size: 18px; font-weight: 700; }
+.ceremony-card .c-sub { font-size: 12px; color: var(--text-soft); }
+.ceremony-hint { font-size: 12px; color: var(--text-faint); margin-top: 6px; }
+.confetti-layer { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.confetti-piece {
+  position: absolute; top: -12px;
+  width: 8px; height: 14px; border-radius: 2px;
+  animation: confetti-fall linear forwards;
+}
+@keyframes confetti-fall {
+  0% { transform: translate3d(0, 0, 0) rotate(0deg); opacity: 1; }
+  100% { transform: translate3d(var(--cx, 0px), 105vh, 0) rotate(var(--cr, 540deg)); opacity: .85; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .slot-name.land, .ceremony-card, .confetti-piece { animation: none !important; }
+}
+
 /* ---------- Modale ---------- */
 .modal-backdrop {
   position: fixed; inset: 0; background: rgba(10,15,25,.45);
@@ -542,7 +612,7 @@ input, select, textarea { font-family: inherit; }
 @media print {
   @page { size: A4 landscape; margin: 12mm; }
   body { background: #fff; color: #000; }
-  .topbar, .col.left, .col.right, .tabs, .center-head .no-print { display: none !important; }
+  .topbar, .col.left, .col.right, .tabs, .center-head .no-print, #drawCeremony { display: none !important; }
   .layout { display: block; height: auto; }
   .col.center { background: #fff; }
   .board-scroll { overflow: visible; padding: 0; }
@@ -807,6 +877,17 @@ input, select, textarea { font-family: inherit; }
 </div>
 
 <div class="toast-wrap" id="toastWrap"></div>
+
+<!-- ===================== CÉRÉMONIE DE TIRAGE ===================== -->
+<div class="draw-ceremony no-print" id="drawCeremony" aria-hidden="true">
+  <div class="ceremony-inner">
+    <div class="ceremony-title">Tirage au sort</div>
+    <div class="slot-window"><div class="slot-name" id="slotName">…</div></div>
+    <div class="ceremony-cards" id="ceremonyCards"></div>
+    <div class="ceremony-hint">Cliquez n'importe où pour fermer</div>
+  </div>
+  <div class="confetti-layer" id="confettiLayer"></div>
+</div>
 
 <script>
 "use strict";
@@ -1949,7 +2030,115 @@ function doDraw() {
   renderDrawHistory();
   renderGrid();   // pour mettre en évidence les tirés
   renderReserve();
+  launchDrawCeremony(picked, colorIdx);
   toast(`Tirage : ${picked.map(s=>s.name).join(", ")}`, "ok");
+}
+
+/* =========================================================================
+   Cérémonie de tirage : bandeau « machine à sous » qui ralentit sur le nom,
+   révélation en cartes retournées + confettis. Clic n'importe où pour fermer.
+   ========================================================================= */
+let ceremonyTimers = [];
+
+function ceremonyClear() {
+  ceremonyTimers.forEach(clearTimeout);
+  ceremonyTimers = [];
+}
+
+function closeCeremony() {
+  ceremonyClear();
+  const el = $("#drawCeremony");
+  el.classList.remove("open");
+  el.setAttribute("aria-hidden", "true");
+}
+
+/* Nuage de confettis aux couleurs du tirage (CSS pur, se purge tout seul). */
+function confettiBurst(colorIdx) {
+  const layer = $("#confettiLayer");
+  if (!layer) return;
+  for (let i = 0; i < 26; i++) {
+    const p = document.createElement("span");
+    p.className = "confetti-piece";
+    p.style.left = (18 + Math.random() * 64) + "%";
+    p.style.background = DRAW_COLORS[(colorIdx + i) % DRAW_COLORS.length] || DRAW_COLORS[0];
+    p.style.setProperty("--cx", (Math.random() * 160 - 80).toFixed(0) + "px");
+    p.style.setProperty("--cr", (Math.random() * 720 - 360).toFixed(0) + "deg");
+    p.style.animationDuration = (0.9 + Math.random() * 0.8).toFixed(2) + "s";
+    p.style.animationDelay = (Math.random() * 0.15).toFixed(2) + "s";
+    layer.appendChild(p);
+    setTimeout(() => p.remove(), 2300);
+  }
+}
+
+/* Carte de l'élève tiré : nom, place, genre — couleur du tirage en cours. */
+function ceremonyCard(s, colorIdx) {
+  const card = document.createElement("div");
+  card.className = "ceremony-card";
+  card.style.setProperty("--cer-color", DRAW_COLORS[colorIdx] || DRAW_COLORS[0]);
+  const name = document.createElement("div");
+  name.className = "c-name";
+  name.textContent = s.name;
+  card.appendChild(name);
+  const sub = document.createElement("div");
+  sub.className = "c-sub";
+  const seat = seatIdOf(s.id);
+  const bits = [];
+  if (seat) bits.push("Place " + seat.replace("-", " · "));
+  if (s.gender === "M") bits.push("Garçon");
+  else if (s.gender === "F") bits.push("Fille");
+  sub.textContent = bits.join(" · ");
+  card.appendChild(sub);
+  return card;
+}
+
+/* Déroulé : pour chaque élève tiré, une phase de rotation décélérante puis
+   l'atterrissage (nom en grand), les confettis et l'apparition de sa carte. */
+function launchDrawCeremony(picked, colorIdx) {
+  if (!picked || picked.length === 0) return;
+  const el = $("#drawCeremony");
+  const slot = $("#slotName");
+  const cardsBox = $("#ceremonyCards");
+  if (!el || !slot || !cardsBox) return;
+  ceremonyClear();
+  cardsBox.innerHTML = "";
+  el.classList.add("open");
+  el.setAttribute("aria-hidden", "false");
+
+  const names = state.students.map(s => s.name);
+  let reduced = false;
+  try { reduced = matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (_) {}
+
+  if (reduced || names.length === 0) {
+    // sans animation : cartes affichées directement
+    slot.textContent = picked.length === 1 ? picked[0].name : "Résultat du tirage";
+    slot.classList.remove("spin");
+    picked.forEach(s => cardsBox.appendChild(ceremonyCard(s, colorIdx)));
+    return;
+  }
+
+  let t = 300;
+  const spinDuration = [2200, 900, 900, 900]; // 1er tiré : suspense plus long
+  picked.forEach((s, i) => {
+    const dur = spinDuration[i] || 900;
+    const steps = 16;
+    ceremonyTimers.push(setTimeout(() => { slot.classList.add("spin"); slot.classList.remove("land"); }, t));
+    for (let k = 1; k <= steps; k++) {
+      const delay = t + dur * Math.pow(k / steps, 2.2); // ralentissement progressif
+      ceremonyTimers.push(setTimeout(() => {
+        slot.textContent = k === steps ? s.name : names[Math.floor(Math.random() * names.length)];
+      }, delay));
+    }
+    t += dur;
+    ceremonyTimers.push(setTimeout(() => {
+      slot.classList.remove("spin");
+      slot.classList.add("land");
+      slot.textContent = s.name;
+      void slot.offsetWidth; // relancer l'animation « pop »
+      confettiBurst(colorIdx);
+      cardsBox.appendChild(ceremonyCard(s, colorIdx));
+    }, t));
+    t += 350;
+  });
 }
 
 function resetDraw() {
@@ -2637,6 +2826,7 @@ function init() {
 
   // Tirage
   $("#btnDraw").addEventListener("click", doDraw);
+  $("#drawCeremony").addEventListener("click", closeCeremony);
   $("#btnDrawReset").addEventListener("click", resetDraw);
   $("#btnGroups").addEventListener("click", makeBalancedGroups);
 
@@ -2683,7 +2873,7 @@ function init() {
 
   // Raccourcis globaux
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") closeNoteModal();
+    if (e.key === "Escape") { closeNoteModal(); closeCeremony(); }
     // "/" place le focus sur la recherche
     if (e.key === "/" && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) {
       e.preventDefault(); $("#searchInput").focus();
