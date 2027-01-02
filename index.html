@@ -548,6 +548,14 @@ input, select, textarea { font-family: inherit; }
 }
 .ceremony-card .c-name { font-size: 18px; font-weight: 700; }
 .ceremony-card .c-sub { font-size: 12px; color: var(--text-soft); }
+.ceremony-card.group-card { min-width: 220px; }
+.ceremony-card.group-card .c-members { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+.ceremony-card.group-card .chip {
+  font-size: 13px; padding: 3px 10px; margin: 0; border-radius: 999px;
+  color: #fff; font-weight: 600; background: var(--text-faint);
+}
+.ceremony-card.group-card .chip.g-M { background: #2f6fed; }
+.ceremony-card.group-card .chip.g-F { background: #d6459e; }
 .ceremony-hint { font-size: 12px; color: var(--text-faint); margin-top: 6px; }
 .confetti-layer { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .confetti-piece {
@@ -881,7 +889,7 @@ input, select, textarea { font-family: inherit; }
 <!-- ===================== CÉRÉMONIE DE TIRAGE ===================== -->
 <div class="draw-ceremony no-print" id="drawCeremony" aria-hidden="true">
   <div class="ceremony-inner">
-    <div class="ceremony-title">Tirage au sort</div>
+    <div class="ceremony-title" id="ceremonyTitle">Tirage au sort</div>
     <div class="slot-window"><div class="slot-name" id="slotName">…</div></div>
     <div class="ceremony-cards" id="ceremonyCards"></div>
     <div class="ceremony-hint">Cliquez n'importe où pour fermer</div>
@@ -2100,6 +2108,7 @@ function launchDrawCeremony(picked, colorIdx) {
   const cardsBox = $("#ceremonyCards");
   if (!el || !slot || !cardsBox) return;
   ceremonyClear();
+  $("#ceremonyTitle").textContent = "Tirage au sort";
   cardsBox.innerHTML = "";
   el.classList.add("open");
   el.setAttribute("aria-hidden", "false");
@@ -2138,6 +2147,76 @@ function launchDrawCeremony(picked, colorIdx) {
       cardsBox.appendChild(ceremonyCard(s, colorIdx));
     }, t));
     t += 350;
+  });
+}
+
+/* ---------- Cérémonie de constitution de groupes : mélange décélérant des
+   noms, puis révélation de chaque groupe en carte retournée + confettis. */
+function ceremonyGroupCard(group, index) {
+  const card = document.createElement("div");
+  card.className = "ceremony-card group-card";
+  card.style.setProperty("--cer-color", DRAW_COLORS[index % DRAW_COLORS.length] || DRAW_COLORS[0]);
+  const name = document.createElement("div");
+  name.className = "c-name";
+  name.textContent = "Groupe " + (index + 1);
+  card.appendChild(name);
+  const members = document.createElement("div");
+  members.className = "c-members";
+  for (const s of group) {
+    const chip = document.createElement("span");
+    chip.className = "chip" + (s.gender === "M" ? " g-M" : s.gender === "F" ? " g-F" : "");
+    chip.textContent = s.name;
+    members.appendChild(chip);
+  }
+  card.appendChild(members);
+  return card;
+}
+
+function launchGroupCeremony(groups) {
+  groups = (groups || []).filter(g => g.length > 0);
+  if (groups.length === 0) return;
+  const el = $("#drawCeremony");
+  const slot = $("#slotName");
+  const cardsBox = $("#ceremonyCards");
+  if (!el || !slot || !cardsBox) return;
+  ceremonyClear();
+  $("#ceremonyTitle").textContent = "Constitution des groupes";
+  cardsBox.innerHTML = "";
+  el.classList.add("open");
+  el.setAttribute("aria-hidden", "false");
+
+  const names = state.students.map(s => s.name);
+  let reduced = false;
+  try { reduced = matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (_) {}
+
+  if (reduced || names.length === 0) {
+    slot.textContent = groups.length === 1 ? "Groupe 1" : groups.length + " groupes";
+    slot.classList.remove("spin");
+    groups.forEach((g, i) => cardsBox.appendChild(ceremonyGroupCard(g, i)));
+    return;
+  }
+
+  let t = 300;
+  groups.forEach((g, i) => {
+    const dur = i === 0 ? 2000 : 900; // 1er groupe : suspense plus long
+    const steps = 16;
+    ceremonyTimers.push(setTimeout(() => { slot.classList.add("spin"); slot.classList.remove("land"); }, t));
+    for (let k = 1; k <= steps; k++) {
+      const delay = t + dur * Math.pow(k / steps, 2.2);
+      ceremonyTimers.push(setTimeout(() => {
+        slot.textContent = k === steps ? `Groupe ${i + 1}` : names[Math.floor(Math.random() * names.length)];
+      }, delay));
+    }
+    t += dur;
+    ceremonyTimers.push(setTimeout(() => {
+      slot.classList.remove("spin");
+      slot.classList.add("land");
+      slot.textContent = `Groupe ${i + 1}`;
+      void slot.offsetWidth;
+      confettiBurst(i % DRAW_COLORS.length);
+      cardsBox.appendChild(ceremonyGroupCard(g, i));
+    }, t));
+    t += 450;
   });
 }
 
@@ -2222,6 +2301,7 @@ function makeBalancedGroups() {
     box.appendChild(div);
   });
   const n = best.groups.filter(g => g.length > 0).length;
+  launchGroupCeremony(best.groups);
   toast(`${n} groupe(s) de ${size} constitué(s)` + (best.score > 0 ? ` — ${Math.round(best.score/10)} contrainte(s) impossible(s) à éviter.` : "."), best.score > 0 ? "" : "ok");
 }
 
